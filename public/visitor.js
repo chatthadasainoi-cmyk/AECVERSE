@@ -300,11 +300,21 @@
   });
 
   // ---------- มุมกล้อง / เต็มจอ ----------
+  let view = 'third';
   function sendView() {
-    try { world.contentWindow.postMessage({ type: 'aec_view_mode', mode: $('viewSel').value }, location.origin); } catch (e) {}
+    try { world.contentWindow.postMessage({ type: 'aec_view_mode', mode: view }, location.origin); } catch (e) {}
   }
-  $('viewSel').addEventListener('change', sendView);
-  world.addEventListener('load', () => { if ($('viewSel').value !== 'third') sendView(); onWorldLoad(); });
+  $('viewTabs').addEventListener('click', e => {
+    const b = e.target.closest('[data-view]');
+    if (!b) return;
+    view = b.dataset.view;
+    $('viewTabs').querySelectorAll('.vtab').forEach(t => {
+      t.classList.toggle('active', t === b);
+      t.setAttribute('aria-pressed', String(t === b));
+    });
+    sendView();
+  });
+  world.addEventListener('load', () => { if (view !== 'third') sendView(); onWorldLoad(); });
   $('fsBtn').addEventListener('click', () => {
     const el = document.querySelector('.world');
     const fn = el.requestFullscreen || el.webkitRequestFullscreen;

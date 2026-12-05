@@ -108,19 +108,24 @@ button,select{font-family:inherit;}
   flex-shrink:0;height:42px;display:flex;align-items:center;gap:8px;padding:0 8px 0 10px;
   background:#161C24;border-bottom:1px solid #2A323D;color:#C9D2DD;font-size:12.5px;
 }
-.world-bar select{
-  height:28px;border-radius:6px;border:1px solid #3A4452;background:#222A35;color:#E5EAF0;font-size:12.5px;padding:0 6px;cursor:pointer;
-}
+/* ปุ่มมุมกล้อง — แบบเดียวกับหน้าแอดมิน (Console.html) */
+.view-chips{display:flex;gap:2px;padding:3px;border-radius:10px;background:rgba(255,255,255,0.06);}
+.vtab{height:30px;padding:0 10px;white-space:nowrap;flex-shrink:0;border:0;border-radius:7px;background:transparent;color:#C9D2DD;font-size:12px;font-weight:600;cursor:pointer;}
+.vtab:hover{background:rgba(255,255,255,0.08);color:#fff;}
+.vtab.active{background:#fff;color:var(--ink);}
+.world-bar{font-weight:600;padding:0 8px 0 14px;height:44px;}
 .world-bar .grow{flex:1;}
-.world-bar button{
-  height:28px;width:30px;border-radius:6px;border:1px solid #3A4452;background:#222A35;color:#E5EAF0;cursor:pointer;
+.world-bar #fsBtn{
+  height:30px;width:32px;margin-left:6px;border-radius:6px;border:1px solid #3A4452;background:#222A35;color:#E5EAF0;cursor:pointer;
   display:flex;align-items:center;justify-content:center;
 }
-.world-bar button:hover,.world-bar select:hover{border-color:#5B6675;}
+.world-bar #fsBtn:hover{border-color:#5B6675;}
 
 /* คอลัมน์ขวา: การ์ดซ้อนกัน */
 .side{flex:0 0 340px;min-width:0;display:flex;flex-direction:column;gap:12px;overflow-y:auto;}
 .box{background:var(--card);border:1px solid var(--line);border-radius:10px;}
+/* การ์ดสุดท้ายยืดลงจนสุด ให้คอลัมน์ขวาสูงเท่าโลก 3D */
+.side .box:last-child{flex:1 0 auto;}
 .box-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px 8px;}
 .box-h h2{margin:0;font-size:14px;font-weight:700;}
 .box-h .meta{font-size:12px;color:var(--ink-3);}
@@ -247,13 +252,13 @@ body[data-mode="home"] .page{border:0;border-radius:0;}
   <main class="work">
     <section class="world" aria-label="โลก 3D">
       <div class="world-bar">
-        <label class="sr" for="viewSel" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">มุมกล้อง</label>
-        <select id="viewSel">
-          <option value="third">3D</option>
-          <option value="top">มุมบน</option>
-          <option value="first">มุมคน</option>
-        </select>
+        <span>โลก 3D</span>
         <span class="grow"></span>
+        <div class="view-chips" id="viewTabs" role="group" aria-label="มุมกล้อง">
+          <button type="button" class="vtab active" data-view="third" aria-pressed="true">3D</button>
+          <button type="button" class="vtab" data-view="top" aria-pressed="false">มุมบน</button>
+          <button type="button" class="vtab" data-view="first" aria-pressed="false">มุมคน</button>
+        </div>
         <button type="button" id="fsBtn" title="เต็มจอ" aria-label="เต็มจอ">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>
         </button>
