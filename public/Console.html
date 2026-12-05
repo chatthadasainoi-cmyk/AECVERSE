@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>AEC VERSE — Metaverse</title>
+<link rel="icon" type="image/png" href="Logo.png">
+<script src="page-transitions.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+<script>window.RAILWAY_SERVER_URL = window.AEC_SERVER_URL || location.origin;</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabaseClient.js"></script>
+<script src="view-tabs.js"></script>
+<!--
+  หน้าหลักแบบ Ops-console ธีม AE&C (ทดลอง — หน้า Dashboard เดิมยังใช้งานได้ตามปกติ)
+  - โลก 3D โหลดครั้งเดียวด้านซ้าย ไม่รีโหลดเวลาสลับหน้า
+  - กดแท็บด้านบน = หน้านั้นเปิดในแผงขวา (ไม่เปลี่ยนหน้าเว็บ)
+  - แท็บ METAVERSE = ไม่มีแผงขวา โลก 3D เต็มพื้นที่ พร้อมรายการชิ้นส่วนของโมเดลเหมือนเดิม
+  - DIGITAL TWIN มีโลก 3D ของตัวเอง จึงเปิดเต็มพื้นที่และปิดโลกหลักชั่วคราว (กันโหลดโมเดลหนักซ้อนสองชุด)
+  - แถบแดงใต้หัวเว็บ = ที่เดียวที่แจ้งเหตุฉุกเฉิน
+-->
+<style>
+:root{
+  --brand:#C4140C;
+  --brand-dark:#9E100A;
+  --action:#0F766E;
+  --action-dark:#0B5D57;
+  --alarm:#B91C1C;
+  --bg:#F4F1F1;
+  --card:#FFFFFF;
+  --line:#E3E0E0;
+  --ink:#1B1F24;
+  --ink-2:#4B5460;
+  --ink-3:#6B7280;
+  --world:#1F2630;
+  --radius:14px;
+  --top-h:60px;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;height:100%;}
+body{
+  background:var(--bg);color:var(--ink);
+  font-family:"IBM Plex Sans Thai",system-ui,sans-serif;font-size:14px;
+  display:flex;flex-direction:column;overflow:hidden;
+}
+button{font-family:inherit;}
+:focus-visible{outline:3px solid rgba(15,118,110,0.4);outline-offset:2px;}
+
+/* ---------- หัวเว็บ ---------- */
+.top{
+  height:var(--top-h);flex-shrink:0;
+  display:flex;align-items:center;gap:18px;
+  padding:0 18px;background:#FBFAFA;border-bottom:1px solid var(--line);
+}
+.brand{display:flex;align-items:center;gap:10px;flex-shrink:0;text-decoration:none;color:var(--ink);}
+.brand img{width:40px;height:40px;object-fit:contain;}
+.brand b{font-family:"Space Grotesk",sans-serif;font-size:19px;font-weight:700;letter-spacing:.3px;white-space:nowrap;}
+.brand b span{color:var(--brand);}
+
+.tabs{display:flex;align-items:stretch;gap:2px;height:100%;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0;}
+.tabs::-webkit-scrollbar{display:none;}
+.tab{
+  position:relative;display:flex;align-items:center;gap:7px;
+  padding:0 14px;border:0;background:transparent;cursor:pointer;
+  font-size:13.5px;font-weight:600;color:var(--ink-2);white-space:nowrap;
+  transition:background-color .15s ease,color .15s ease;
+}
+.tab svg{width:16px;height:16px;flex-shrink:0;}
+.tab:hover{background:#F1EDED;color:var(--ink);}
+.tab.main{font-weight:700;letter-spacing:.4px;}
+.tab[aria-current="page"]{color:var(--ink);background:#EFEBEB;}
+.tab[aria-current="page"]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--brand);}
+.tab-sep{width:1px;margin:14px 6px;background:var(--line);flex-shrink:0;}
+
+.top-right{display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.icon-btn{
+  width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:#fff;
+  display:flex;align-items:center;justify-content:center;color:var(--ink-2);cursor:pointer;position:relative;
+}
+.icon-btn:hover{color:var(--ink);border-color:#CFCACA;}
+.me{position:relative;}
+.me-btn{
+  width:40px;height:40px;border-radius:50%;border:0;cursor:pointer;
+  background:#E5E7EB;color:var(--ink);font-weight:700;font-size:13px;
+}
+.me-menu{
+  position:absolute;right:0;top:48px;z-index:50;min-width:230px;
+  background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px;
+  box-shadow:0 14px 40px rgba(20,26,34,0.14);
+}
+.me-menu[hidden]{display:none;}
+.me-head{padding:10px 12px 8px;border-bottom:1px solid var(--line);margin-bottom:4px;}
+.me-head b{display:block;font-size:13.5px;word-break:break-all;}
+.me-head span{font-size:12px;color:var(--ink-3);}
+.me-menu button,.me-menu a{
+  display:flex;width:100%;align-items:center;gap:8px;padding:9px 12px;border:0;border-radius:8px;
+  background:transparent;color:var(--ink);font-size:13.5px;text-align:left;cursor:pointer;text-decoration:none;
+}
+.me-menu button:hover,.me-menu a:hover{background:#F4F1F1;}
+
+/* ---------- แถบเตือนเหตุฉุกเฉิน (ว่าง = ไม่กินที่) ---------- */
+.alarm{
+  flex-shrink:0;display:flex;align-items:center;gap:12px;
+  padding:0 18px;height:0;overflow:hidden;
+  background:var(--alarm);color:#fff;font-weight:600;
+  transition:height .2s ease;
+}
+.alarm.show{height:48px;}
+.alarm .tag{padding:2px 8px;border-radius:5px;background:#fff;color:var(--alarm);font-size:11px;font-weight:800;letter-spacing:1.4px;}
+.alarm .dot{width:10px;height:10px;border-radius:50%;background:#fff;animation:blink .8s steps(2,end) infinite;flex-shrink:0;}
+@media (prefers-reduced-motion: reduce){ .alarm .dot{animation:none;} }
+@keyframes blink{50%{opacity:.2;}}
+.alarm .text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.alarm button{
+  height:32px;padding:0 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.6);
+  background:transparent;color:#fff;font-weight:600;font-size:13px;cursor:pointer;flex-shrink:0;
+}
+.alarm button:hover{background:rgba(255,255,255,0.14);}
+
+/* ---------- พื้นที่หลัก ---------- */
+.work{flex:1;min-height:0;display:flex;gap:0;padding:14px;}
+.world{
+  flex:1 1 auto;min-width:0;position:relative;
+  background:var(--world);border-radius:var(--radius);overflow:hidden;
+}
+.world iframe{width:100%;height:100%;border:0;display:block;background:var(--world);}
+.world .view-chips{
+  position:absolute;right:12px;top:12px;z-index:2;
+  display:flex;gap:2px;padding:3px;border-radius:10px;background:rgba(15,20,28,0.72);backdrop-filter:blur(6px);
+}
+.view-chips .tab{height:30px;padding:0 10px;border-radius:7px;color:#C9D2DD;font-size:12px;}
+.view-chips .tab:hover{background:rgba(255,255,255,0.08);color:#fff;}
+.view-chips .tab.active{background:#fff;color:var(--ink);}
+.world-off{
+  position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;
+  color:#C9D2DD;font-size:14px;text-align:center;padding:20px;
+}
+
+.split{
+  flex:0 0 14px;cursor:col-resize;display:flex;align-items:center;justify-content:center;
+  touch-action:none;border:0;background:transparent;padding:0;
+}
+.split::before{content:"";width:4px;height:44px;border-radius:4px;background:#CFC9C9;transition:background-color .15s ease,height .15s ease;}
+.split:hover::before,.split:focus-visible::before,body.dragging .split::before{background:var(--action);height:72px;}
+body.dragging iframe{pointer-events:none;}
+body.dragging{cursor:col-resize;user-select:none;}
+
+.panel{
+  flex:0 0 auto;width:var(--panel-w,44%);min-width:320px;max-width:calc(100% - 340px);
+  display:flex;flex-direction:column;
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;
+}
+.panel-head{
+  flex-shrink:0;display:flex;align-items:center;gap:8px;
+  padding:10px 10px 10px 16px;border-bottom:1px solid var(--line);
+}
+.panel-head h2{margin:0;font-size:15px;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.panel-head .icon-btn{width:34px;height:34px;border-radius:8px;}
+.panel-body{flex:1;min-height:0;position:relative;background:#F7F5F5;}
+.panel-body iframe{width:100%;height:100%;border:0;display:block;background:#F7F5F5;}
+.loading{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;
+  color:var(--ink-3);font-size:13px;background:#F7F5F5;transition:opacity .2s ease;
+}
+.loading.done{opacity:0;pointer-events:none;}
+.spin{width:18px;height:18px;border-radius:50%;border:2px solid #D6D0D0;border-top-color:var(--action);animation:spin .7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* โหมดแสดงผล */
+body[data-mode="world"] .panel,body[data-mode="world"] .split{display:none;}
+body[data-mode="full"] .world,body[data-mode="full"] .split{display:none;}
+body[data-mode="full"] .panel{width:auto;flex:1 1 auto;max-width:none;}
+
+/* จอแคบ: โลกอยู่บน แผงอยู่ล่าง */
+@media (max-width: 900px){
+  .work{flex-direction:column;padding:10px;gap:10px;}
+  .split{display:none !important;}
+  .panel{width:auto;max-width:none;min-width:0;flex:1 1 55%;}
+  body[data-mode="split"] .world{flex:0 0 40%;}
+  .brand b{display:none;}
+}
+
+.toast{
+  position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);opacity:0;z-index:60;
+  background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:13.5px;
+  transition:opacity .2s ease,transform .2s ease;pointer-events:none;max-width:90vw;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body data-mode="world">
+
+  <header class="top">
+    <a class="brand" href="#metaverse" aria-label="AEC VERSE หน้าหลัก">
+      <img src="Logo.png" alt="">
+      <b>AEC <span>VERSE</span></b>
+    </a>
+
+    <nav class="tabs" id="tabs" aria-label="เมนูหลัก">
+      <button type="button" class="tab main" data-route="metaverse">METAVERSE</button>
+      <button type="button" class="tab main" data-route="twin">DIGITAL TWIN</button>
+      <span class="tab-sep" aria-hidden="true"></span>
+      <button type="button" class="tab" data-route="workorder">ใบสั่งงาน</button>
+      <button type="button" class="tab" data-route="emergency">เหตุฉุกเฉิน</button>
+      <button type="button" class="tab" data-route="analytics">วิเคราะห์</button>
+      <button type="button" class="tab" data-route="reports">รายงาน</button>
+      <button type="button" class="tab" data-route="knowledge">แบบทดสอบ</button>
+      <button type="button" class="tab" data-route="avatar">อวาตาร์</button>
+    </nav>
+
+    <div class="top-right topbar-right">
+      <button type="button" class="icon-btn" title="การแจ้งเตือน" aria-label="การแจ้งเตือน">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
+      </button>
+      <div class="me">
+        <button type="button" class="me-btn" id="meBtn" aria-haspopup="true" aria-expanded="false" aria-label="บัญชีของฉัน">··</button>
+        <div class="me-menu" id="meMenu" hidden>
+          <div class="me-head"><b id="meEmail">—</b><span id="meRole">กำลังโหลด...</span></div>
+          <button type="button" data-route="settings">⚙️ ตั้งค่า</button>
+          <a href="Dashboard.html">↩ กลับไปหน้าแบบเดิม</a>
+          <button type="button" id="logoutBtn">ออกจากระบบ</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="alarm" id="alarm" role="alert" aria-live="assertive">
+    <span class="dot" aria-hidden="true"></span>
+    <span class="tag" id="alarmTag">ALERT</span>
+    <span class="text" id="alarmText"></span>
+    <button type="button" id="alarmOpen">ดูรายละเอียด</button>
+    <button type="button" id="alarmAction"></button>
+  </div>
+
+  <main class="work" id="work">
+    <section class="world" id="worldBox" aria-label="โลก 3D">
+      <div class="view-chips" id="viewTabs" role="group" aria-label="มุมกล้อง">
+        <button type="button" class="tab active" data-view="third">3D</button>
+        <button type="button" class="tab" data-view="top">มุมบน</button>
+        <button type="button" class="tab" data-view="first">มุมคน</button>
+      </div>
+      <!-- allow="microphone; autoplay" จำเป็น: ไม่มีแล้วไมค์/เสียงเพื่อนใน voice chat จะถูกบล็อก -->
+      <iframe id="world-frame" src="index.html" title="โลก 3D ของโรงงาน"
+        allow="microphone; autoplay; fullscreen; xr-spatial-tracking" allowfullscreen></iframe>
+      <div class="world-off" id="worldOff">
+        <div>ปิดโลก 3D ไว้ชั่วคราวระหว่างเปิด Digital Twin</div>
+      </div>
+    </section>
+
+    <button type="button" class="split" id="split" role="separator" aria-orientation="vertical"
+      aria-label="ลากเพื่อปรับขนาดแผง (ใช้ลูกศรซ้าย/ขวาได้)"></button>
+
+    <section class="panel" id="panel" aria-labelledby="panelTitle">
+      <div class="panel-head">
+        <h2 id="panelTitle">—</h2>
+        <button type="button" class="icon-btn" id="themeBtn" title="สลับพื้นสว่าง/มืดของหน้านี้" aria-label="สลับพื้นสว่างหรือมืด">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 010 18z" fill="currentColor"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="expandBtn" title="ขยายเต็มพื้นที่" aria-label="ขยายเต็มพื้นที่" aria-pressed="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+        </button>
+        <a class="icon-btn" id="popBtn" href="#" target="_blank" rel="noopener" title="เปิดในแท็บใหม่" aria-label="เปิดในแท็บใหม่">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3"/></svg>
+        </a>
+        <button type="button" class="icon-btn" id="closeBtn" title="ปิดแผง กลับไปโลก 3D" aria-label="ปิดแผง">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="panel-body">
+        <iframe id="page-frame" title="หน้าที่เลือก" src="about:blank"></iframe>
+        <div class="loading" id="loading"><span class="spin"></span><span>กำลังเปิด...</span></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status"></div>
+
+<script src="console.js"></script>
+<script src="tour-host.js"></script>
+<script src="notifications.js"></script>
+</body>
+</html>
