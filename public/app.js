@@ -68,6 +68,18 @@ if (VIEWER_MODE) {
     ['multiplayer-panel', 'mobile-controls-container', 'hud-multiplayer', 'hud-reset-camera', 'freelook-btn', 'hud-jump', 'hud-voice', 'hud-chat', 'chat-overlay', 'view-dock']
         .forEach(id => { const el = $(id); if (el) el.style.display = 'none'; });
 }
+// โหมดตัวอย่างบนหน้า Login (?mode=viewer&preview=1): เห็นแค่ฉาก 3D เต็มกรอบ ไม่มี UI ใดๆ
+// กล้องวนรอบโรงงานไปเรื่อยๆ (ใช้การวนชุดเดียวกับหน้าล็อบบี้) โดยไม่มีกล่องเริ่มสำรวจ/ฉากเบลอ
+// ต้องติดคลาสก่อนสร้าง renderer ด้านล่าง เพื่อให้ขนาด canvas เริ่มต้นเป็นขนาดเต็มกรอบ
+const PREVIEW_MODE = VIEWER_MODE && new URLSearchParams(window.location.search).get('preview') === '1';
+if (PREVIEW_MODE) {
+    const st = document.createElement('style');
+    st.textContent = '#canvas-container{position:fixed !important;inset:0 !important;width:100vw !important;height:100vh !important;z-index:2147483000 !important;}'
+        + '#canvas-container > :not(canvas){display:none !important;}'
+        + 'body.aec-preview{overflow:hidden !important;}';
+    document.head.appendChild(st);
+    document.body.classList.add('aec-preview');
+}
 
 // ============================================================
 // 1. SCENE / CAMERA / RENDERER
@@ -1167,7 +1179,8 @@ async function loadModelFromUrl(url, fileName, transform) {
     $('canvas-large-model-prompt').style.display = 'none';
     pendingLargeModelLoad = null;
     const sizeBytes = await checkUrlSize(url);
-    if (sizeBytes && sizeBytes > AUTO_COMPRESS_MAX_FILE_BYTES) {
+    // โหมดตัวอย่างบนหน้า Login: ผู้ใช้กด ▶ ขอดูเองแล้ว และกล่องยืนยันจะถูกฉากบังมองไม่เห็น -> โหลดเลย
+    if (sizeBytes && sizeBytes > AUTO_COMPRESS_MAX_FILE_BYTES && !PREVIEW_MODE) {
         showLargeModelPrompt(fileName, sizeBytes, () => loadModelFromUrlConfirmed(url, fileName, transform));
         // กล่องเตือนบนฉากอยู่ใต้ล็อบบี้ ผู้ใช้ที่ยังอยู่หน้าล็อบบี้จึงมองไม่เห็น — บอกที่ล็อบบี้ด้วย
         if (window.AecLoadUI) AecLoadUI.needConfirm(fileName, sizeBytes, () => window.confirmLoadLargeModel());
@@ -4731,11 +4744,12 @@ setInterval(() => {
 // ระหว่างอยู่หน้านี้กล้องจะวนรอบแผนที่ให้ดูก่อน แล้วค่อยส่งการควบคุมให้ผู้เล่น
 // โหมด viewer (Digital Twin) ไม่มีตัวละคร จึงไม่ต้องมีล็อบบี้
 // ============================================================
-let lobbyActive = !VIEWER_MODE;
+// โหมดตัวอย่าง (หน้า Login) ใช้การวนกล้องของล็อบบี้ตลอดไป แต่ไม่แสดงกล่องล็อบบี้
+let lobbyActive = !VIEWER_MODE || PREVIEW_MODE;
 let lobbyAngle = 0;
 
 if (lobbyActive) controls.enabled = false; // กัน OrbitControls แย่งคุมกล้องระหว่างวนชมแผนที่
-else { const el = $('world-lobby'); if (el) el.style.display = 'none'; }
+if (VIEWER_MODE) { const el = $('world-lobby'); if (el) el.style.display = 'none'; }
 
 function lobbyOrbitTick() {
     lobbyAngle += 0.0018;
