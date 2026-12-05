@@ -11,6 +11,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabaseClient.js"></script>
 <script src="view-tabs.js"></script>
+<script src="brand-intro.js"></script>
 <!--
   หน้าผู้เยี่ยมชม (ทดลอง — หน้า PublicHome / Virtual Tour เดิมยังใช้ได้ตามปกติ)
   - ด้านบน: เส้นทาง 5 ขั้น ตั้งตัวละคร → แบบทดสอบก่อนชม → เดินชมโรงงาน → แบบทดสอบหลังชม → รับใบประกาศ
@@ -98,8 +99,28 @@ button{font-family:inherit;}
 }
 .me-menu button:hover,.me-menu a:hover{background:#F4F1F1;}
 
+/* ---------- เมนูหน้าอื่น ---------- */
+.menu{
+  flex-shrink:0;display:flex;gap:2px;padding:0 14px;height:44px;align-items:stretch;
+  background:#FBFAFA;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;
+}
+.menu::-webkit-scrollbar{display:none;}
+.mtab{
+  position:relative;flex-shrink:0;border:0;background:transparent;padding:0 12px;cursor:pointer;
+  font-size:13px;font-weight:600;color:var(--ink-2);white-space:nowrap;
+}
+.mtab:hover{background:#F1EDED;color:var(--ink);}
+.mtab[aria-current="page"]{color:var(--ink);background:#EFEBEB;}
+.mtab[aria-current="page"]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--brand);}
+
 /* ---------- พื้นที่หลัก ---------- */
 .work{flex:1;min-height:0;display:flex;gap:14px;padding:14px;}
+/* เปิดหน้าอื่นในแผงขวา -> แผงกว้างขึ้น / Digital Twin มีโลก 3D ของตัวเอง -> เต็มพื้นที่ */
+body[data-mode="page"] .panel{flex:0 0 46%;}
+body[data-mode="full"] .world{display:none;}
+body[data-mode="full"] .panel{flex:1 1 auto;}
+.sheet-head a{font-size:13px;font-weight:600;color:var(--action-dark);text-decoration:none;padding:8px;}
+.sheet-head a:hover{text-decoration:underline;}
 .world{
   flex:1 1 auto;min-width:0;position:relative;display:flex;flex-direction:column;
   background:var(--world);border-radius:var(--radius);overflow:hidden;
@@ -200,7 +221,8 @@ button{font-family:inherit;}
   .step{padding:0 8px 0 4px;}
   .work{flex-direction:column;padding:10px;gap:10px;}
   .world{flex:0 0 46%;}
-  .panel{flex:1 1 auto;}
+  .panel,body[data-mode] .panel{flex:1 1 auto;}
+  .menu{padding:0 6px;}
 }
 @media (prefers-reduced-motion: reduce){ .bar i,.toast{transition:none;} }
 </style>
@@ -238,6 +260,18 @@ button{font-family:inherit;}
     </div>
     </div>
   </header>
+
+  <!-- เมนูหน้าอื่นของผู้ใช้ — กดแล้วเปิดในแผงขวา โลก 3D ไม่รีโหลด -->
+  <nav class="menu" id="menu" aria-label="เมนูหลัก">
+    <button type="button" class="mtab" data-route="missions">🎯 ภารกิจของฉัน</button>
+    <button type="button" class="mtab" data-route="plant">📊 ข้อมูลโรงงาน</button>
+    <button type="button" class="mtab" data-route="twin">🗺️ Digital Twin</button>
+    <button type="button" class="mtab" data-route="process">⚙️ กระบวนการผลิต</button>
+    <button type="button" class="mtab" data-route="knowledge">📘 แบบทดสอบ</button>
+    <button type="button" class="mtab" data-route="avatar">🧍 ตัวละคร</button>
+    <button type="button" class="mtab" data-route="about">ℹ️ เกี่ยวกับเรา</button>
+    <button type="button" class="mtab" data-route="settings">💬 ตั้งค่าแชท/เสียง</button>
+  </nav>
 
   <main class="work">
     <section class="world" aria-label="โลก 3D">
@@ -280,8 +314,9 @@ button{font-family:inherit;}
 
       <div class="sheet" id="sheet" hidden>
         <div class="sheet-head">
-          <button type="button" class="btn ghost" id="sheetBack" style="height:36px;padding:0 12px;font-size:13px">← กลับไปภารกิจ</button>
+          <button type="button" class="btn ghost" id="sheetBack" style="height:36px;padding:0 12px;font-size:13px">← ภารกิจ</button>
           <b id="sheetTitle">ตั้งตัวละคร</b>
+          <a id="sheetPop" href="#" target="_blank" rel="noopener">เปิดแท็บใหม่ ↗</a>
         </div>
         <iframe id="sheetFrame" title="ตั้งตัวละคร" src="about:blank"></iframe>
       </div>

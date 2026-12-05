@@ -52,7 +52,7 @@
 // จุดตัดสินใจเดียวสำหรับทุก flow การล็อกอิน (email/password, OAuth, สมัครสมาชิก, รีเซ็ตรหัสผ่าน)
 // เพื่อไม่ให้ logic เช็ค role ซ้ำกันหลายที่ — เช็คสิทธิ์แล้วพา:
 //   admin        -> Dashboard.html (แอปแอดมินเดิม)
-//   user ทั่วไป  -> PublicHome.html (พอร์ทัลผู้ใช้ใหม่)
+//   user ทั่วไป  -> Visitor.html (เส้นทาง 5 ขั้น + ภารกิจ; หน้า PublicHome เดิมยังเข้าได้)
 // ยกเว้นมี ?next= แนบมา (เช่น สแกน QR code แล้วโดนเด้งมา login ก่อน) — พากลับไปหน้านั้นแทน
 
 requestAnimationFrame(() => document.body.classList.add('ready'));
@@ -89,11 +89,11 @@ function markFreshEntry(){
     const isAdmin = res.ok && body.isAdmin;
     // next ใช้ได้เฉพาะฝั่ง user ทั่วไป (หน้า Public*) — admin ยังเข้าแอปแอดมินตามปกติเสมอ
     markFreshEntry();
-    goTo(next && !isAdmin ? next : (isAdmin ? 'Dashboard.html' : 'PublicHome.html'));
+    goTo(next && !isAdmin ? next : (isAdmin ? 'Dashboard.html' : 'Visitor.html'));
   } catch (err) {
     // เช็ค role ไม่สำเร็จ (เช่น server ยังไม่พร้อม) -> ให้เข้าพอร์ทัลผู้ใช้ทั่วไปไว้ก่อน ปลอดภัยกว่าเดาเป็น admin
     markFreshEntry();
-    goTo(next || 'PublicHome.html');
+    goTo(next || 'Visitor.html');
   }
 })();
 </script>
