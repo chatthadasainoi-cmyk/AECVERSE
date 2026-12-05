@@ -349,6 +349,15 @@
     } catch (e) {}
   }
 
+  // ---------------- บันทึกอวาตาร์แล้ว -> โหลดโลกใหม่ให้สวมร่างใหม่ ----------------
+  window.addEventListener('message', e => {
+    if (e.origin !== location.origin || !e.data || e.data.type !== 'aec_avatar_saved') return;
+    if (!worldLoaded()) return;
+    try { worldFrame.contentWindow.location.reload(); }
+    catch (err) { worldFrame.setAttribute('src', 'index.html'); }
+    toast('บันทึกตัวละครแล้ว — กำลังโหลดโลก 3D ใหม่ กดเริ่มสำรวจเพื่อสวมร่างใหม่');
+  });
+
   // ---------------- เริ่ม ----------------
   if (window.AecViewTabs) AecViewTabs.mount($('viewTabs'), worldFrame);
   applyRoute(location.hash.slice(1) || 'metaverse');
