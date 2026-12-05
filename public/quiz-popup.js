@@ -372,7 +372,17 @@
     lastResult = r;
     $('aq-time').hidden = true;
     setBar(100);
-    if (r.passed) markTask('knowledgeCheckPassed');
+    // เส้นทางผู้เยี่ยมชม (Visitor.html): จำว่าทำแบบทดสอบก่อนชมแล้ว / ผ่านแบบทดสอบหลังชมแล้ว
+    // เขียนทีเดียวรวมกัน — ถ้าเรียกแยกพร้อมกัน ตัวหลังจะเขียนทับตัวแรกหาย
+    const tasks = [];
+    if (r.passed) tasks.push('knowledgeCheckPassed');
+    if (phase === 'pre') tasks.push('preTestDone');
+    if (phase === 'post' && r.passed) tasks.push('postTestPassed');
+    if (tasks.length) markTask(tasks);
+    if (r.certEligible) saveCertUrl();
+    try {
+      window.top.postMessage({ type: 'aec_quiz_result', phase, passed: !!r.passed, certEligible: !!r.certEligible }, location.origin);
+    } catch (e) { /* ไม่ได้อยู่ในหน้าแม่ที่ฟังอยู่ ก็ไม่เป็นไร */ }
     const retryOk = !(r.maxAttempts > 0 && r.attemptsUsed >= r.maxAttempts);
     const actions = `<div class="aq-actions">
       ${retryOk ? '<button type="button" class="aq-btn" data-act="retry">ทำอีกครั้ง</button>' : ''}
@@ -430,28 +440,46 @@
       await c.auth.updateUser({ data: patch });
     } catch (e) { console.warn('[QUIZ] บันทึกประวัติไม่สำเร็จ:', e); }
   }
-  async function markTask(taskId) {
+  async function markTask(taskIds) {
     const c = sb();
     if (!c) return;
+    const ids = [].concat(taskIds);
     try {
       const session = await getSession();
       if (!session) return;
       const cur = session.user.user_metadata?.onboardingTasks || {};
-      if (cur[taskId]) return;
-      await c.auth.updateUser({ data: { onboardingTasks: { ...cur, [taskId]: true } } });
+      if (ids.every(id => cur[id])) return;
+      const next = { ...cur };
+      ids.forEach(id => { next[id] = true; });
+      await c.auth.updateUser({ data: { onboardingTasks: next } });
+    } catch (e) { /* ไม่ใช่ฟีเจอร์หลัก */ }
+  }
+  // เก็บลิงก์ใบประกาศไว้ในบัญชี — หน้า Visitor.html เปิดซ้ำ/ดาวน์โหลดใหม่ได้ภายหลัง
+  async function saveCertUrl() {
+    const c = sb();
+    const url = certUrl();
+    if (!c || !url) return;
+    try {
+      const session = await getSession();
+      if (session) await c.auth.updateUser({ data: { certUrl: url } });
     } catch (e) { /* ไม่ใช่ฟีเจอร์หลัก */ }
   }
   function openCert() {
+    const url = certUrl();
+    if (url) window.open(url, '_blank');
+  }
+  function certUrl() {
     const r = lastResult;
-    if (!r || !r.certEligible) return;
-    const url = 'Certificate.html'
+    if (!r || !r.certEligible) return '';
+    // สร้างครั้งเดียวต่อผลสอบ — ลิงก์ที่เปิดกับที่เก็บไว้ต้องเป็นเลขที่ใบเดียวกัน
+    if (!r.certLink) r.certLink = 'Certificate.html'
       + '?name=' + encodeURIComponent(displayName || (user && user.email) || 'ผู้เข้ารับการอบรม')
       + '&course=' + encodeURIComponent(r.certTemplate || r.topic || DEFAULT_TOPIC)
       + '&signer=' + encodeURIComponent(r.certSigner || 'Super Administrator')
       + '&score=' + encodeURIComponent(r.percent + '%')
       + '&date=' + encodeURIComponent(new Date().toISOString())
       + '&id=' + encodeURIComponent('KC-' + Date.now().toString(36).toUpperCase());
-    window.open(url, '_blank');
+    return r.certLink;
   }
 
   // ---------- การกด ----------
