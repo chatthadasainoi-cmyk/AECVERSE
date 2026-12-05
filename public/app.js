@@ -2398,6 +2398,8 @@ function updateMarkers() {
         o.badge.position.y = o.y + (1.7 + bob) * o.size; // ลอยขึ้นลงเบาๆ ให้สังเกตเห็นง่าย
         const d = Math.hypot(pos.x - o.x, pos.z - o.z);
         o.label.visible = d <= range;
+        // ภารกิจผู้เยี่ยมชม: ตัวละครเดินมาถึงระยะเห็นชื่อจุด = นับว่า "ดูแล้ว" (เก็บในเครื่อง ไม่ส่งผ่าน socket)
+        if (avatarModel && !o.emergency && d <= range) missionReached.add(id);
 
         if (o.zone) {
             o.zone.visible = topView;
@@ -2413,6 +2415,22 @@ function updateMarkers() {
         }
     });
 }
+
+// ---------- ภารกิจผู้เยี่ยมชม (Visitor.html อ่านผ่าน window.aecMissions — โดเมนเดียวกัน) ----------
+// ภารกิจ = จุดที่แอดมินปักไว้ (ไม่รวมจุดฉุกเฉิน) — แอดมินไม่ต้องตั้งค่าที่อื่นเพิ่ม
+const missionReached = new Set();
+window.aecMissions = {
+    list: () => Object.values(markerStore)
+        .filter(m => !m.emergency)
+        .map(m => ({ id: m.id, name: m.name || 'จุดที่ปักไว้', x: m.x, z: m.z })),
+    reached: () => [...missionReached],
+    ready: () => !!avatarModel && !lobbyActive,
+    walkTo(id) {
+        const m = markerStore[id];
+        if (!m || !avatarModel || lobbyActive) return false;
+        return walkToPoint(m.x, m.z);
+    }
+};
 
 // ---------- ตัวแก้ไขจุด (modal) ----------
 let markerEditorTarget = null; // { id, x, y, z, label }

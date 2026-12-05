@@ -269,7 +269,11 @@ async function saveAvatar(){
     if (error) throw error;
     await markTaskDone('avatarSaved');
     status.style.color = 'var(--green)';
-    status.textContent = '✓ บันทึกแล้ว — รีเฟรชหน้า Virtual Tour เพื่อสวมร่างใหม่';
+    const embedded = window.parent !== window;
+    status.textContent = embedded ? '✓ บันทึกแล้ว — กำลังโหลดโลก 3D ใหม่ให้สวมร่างใหม่'
+                                  : '✓ บันทึกแล้ว — รีเฟรชหน้า Virtual Tour เพื่อสวมร่างใหม่';
+    // เปิดอยู่ในหน้าเส้นทางผู้เยี่ยมชม (Visitor.html) -> บอกหน้าแม่ให้โหลดโลกใหม่
+    if (embedded) { try { window.parent.postMessage({ type: 'aec_avatar_saved' }, location.origin); } catch (e) {} }
   } catch (err) {
     status.style.color = 'var(--red)';
     status.textContent = 'บันทึกไม่สำเร็จ: ' + (err.message || err);
