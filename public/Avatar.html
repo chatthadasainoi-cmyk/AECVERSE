@@ -487,7 +487,11 @@ async function saveAvatar(){
     const { error } = await supabaseClient.auth.updateUser({ data: { avatar: { model: selected.model, anim: selected.anim, color: selected.color } } });
     if (error) throw error;
     status.style.color = 'var(--green)';
-    status.textContent = '✓ บันทึกแล้ว — รีเฟรชหน้า Metaverse เพื่อสวมร่างใหม่';
+    // เปิดอยู่ในแผงของ Console.html -> บอกหน้าแม่ให้โหลดโลก 3D ใหม่ จะได้สวมร่างใหม่ทันที
+    const inConsole = window.parent !== window;
+    if (inConsole) { try { window.parent.postMessage({ type: 'aec_avatar_saved' }, location.origin); } catch (e) {} }
+    status.textContent = inConsole ? '✓ บันทึกแล้ว — กำลังโหลดโลก 3D ใหม่เพื่อสวมร่างใหม่'
+                                   : '✓ บันทึกแล้ว — รีเฟรชหน้า Metaverse เพื่อสวมร่างใหม่';
   } catch (err) {
     status.style.color = 'var(--red)';
     status.textContent = 'บันทึกไม่สำเร็จ: ' + (err.message || err);

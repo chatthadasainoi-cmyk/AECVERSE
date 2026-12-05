@@ -126,10 +126,14 @@ button{font-family:inherit;}
   background:var(--world);border-radius:var(--radius);overflow:hidden;
 }
 .world iframe{width:100%;height:100%;border:0;display:block;background:var(--world);}
-.world .view-chips{
-  position:absolute;right:12px;top:12px;z-index:2;
-  display:flex;gap:2px;padding:3px;border-radius:10px;background:rgba(15,20,28,0.72);backdrop-filter:blur(6px);
+/* แถบหัวของโลก 3D — แยกออกมาจากฉาก ไม่ทับปุ่มของโลกเอง */
+.world{display:flex;flex-direction:column;}
+.world iframe{flex:1;min-height:0;height:auto;}
+.world-bar{
+  flex-shrink:0;height:44px;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:0 8px 0 14px;background:#161C24;border-bottom:1px solid #2A323D;color:#C9D2DD;font-size:12.5px;font-weight:600;
 }
+.world .view-chips{display:flex;gap:2px;padding:3px;border-radius:10px;background:rgba(255,255,255,0.06);}
 .view-chips .tab{height:30px;padding:0 10px;border-radius:7px;color:#C9D2DD;font-size:12px;}
 .view-chips .tab:hover{background:rgba(255,255,255,0.08);color:#fff;}
 .view-chips .tab.active{background:#fff;color:var(--ink);}
@@ -236,10 +240,12 @@ body[data-mode="full"] .panel{width:auto;flex:1 1 auto;max-width:none;}
 
   <main class="work" id="work">
     <section class="world" id="worldBox" aria-label="โลก 3D">
+      <div class="world-bar"><span>โลก 3D</span>
       <div class="view-chips" id="viewTabs" role="group" aria-label="มุมกล้อง">
         <button type="button" class="tab active" data-view="third">3D</button>
         <button type="button" class="tab" data-view="top">มุมบน</button>
         <button type="button" class="tab" data-view="first">มุมคน</button>
+      </div>
       </div>
       <!-- allow="microphone; autoplay" จำเป็น: ไม่มีแล้วไมค์/เสียงเพื่อนใน voice chat จะถูกบล็อก -->
       <iframe id="world-frame" src="index.html" title="โลก 3D ของโรงงาน"
