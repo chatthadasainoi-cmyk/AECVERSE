@@ -4833,7 +4833,7 @@ async function startWorld() {
         mpAppendChat({ name: '🖥️ ระบบ', color: '#f59e0b', text: 'เบราว์เซอร์ไม่อนุญาตให้เข้าโหมดเต็มจอ — เดินชมได้ตามปกติ กด "จบการเยี่ยมชม" เพื่อไปทำแบบทดสอบ' });
     }
     setTourChrome();
-    if (!isFullscreen()) $('tour-exit')?.classList.add('on');   // ไม่ได้เต็มจอก็ยังต้องมีทางจบการเยี่ยมชม
+    setTourChrome();   // ไม่ได้เต็มจอก็ยังมีปุ่มออก (กลับหน้าเริ่ม)
 }
 // ============================================================
 // โหมดเยี่ยมชมเต็มจอ — กด "เริ่มสำรวจ" แล้วเข้าเต็มจอ จบแล้วออกทางปุ่มซ้ายบน
@@ -4931,10 +4931,43 @@ window.addEventListener('message', e => {
     }
 });
 
+// ปุ่มออกมุมซ้ายบน: อยู่ในโลกเมื่อไรก็มีให้กดเสมอ (ไม่หายหลังกด)
+//   เต็มจออยู่  -> จบการเยี่ยมชม ออกจากเต็มจอ แล้วเปิดแบบทดสอบ (popup)
+//   ไม่เต็มจอ   -> กลับไปหน้าเริ่ม (ล็อบบี้ที่มีปุ่ม เริ่มสำรวจ)
 function setTourChrome() {
-    const on = tourMode && isFullscreen();
-    $('tour-exit')?.classList.toggle('on', on);
-    if (on) dismissTourPrompt();
+    const btn = $('tour-exit');
+    if (!btn) return;
+    const fs = isFullscreen();
+    btn.classList.toggle('on', !lobbyActive && !VIEWER_MODE);
+    const label = fs ? 'จบการเยี่ยมชม' : 'กลับหน้าเริ่ม';
+    const span = btn.querySelector('span');
+    if (span && span.textContent !== label) span.textContent = label;
+    btn.setAttribute('aria-label', fs ? 'จบการเยี่ยมชมและไปทำแบบทดสอบ' : 'กลับไปหน้าเริ่มสำรวจ');
+    if (tourMode && fs) dismissTourPrompt();
+}
+
+window.tourExitPressed = function () {
+    if (isFullscreen()) { window.exitTourToQuiz(); return; }
+    returnToLobby();
+};
+
+function returnToLobby() {
+    cancelAutoWalk();
+    tourMode = false;
+    unlockEscapeKey();
+    dismissTourPrompt();
+    if (window.AecQuiz && window.AecQuiz.isOpen()) window.AecQuiz.close();
+    lobbyActive = true;
+    controls.enabled = false;           // ให้กล้องกลับไปวนชมแผนที่
+    const lobby = $('world-lobby');
+    if (lobby) {
+        lobby.style.display = '';
+        void lobby.offsetWidth;          // ให้ transition จางเข้าทำงาน
+        lobby.classList.remove('lobby-hidden');
+    }
+    const start = $('lobby-start');
+    if (start) { start.disabled = false; setTimeout(() => start.focus({ preventScroll: true }), 50); }
+    setTourChrome();
 }
 
 // ผู้ใช้กดกลับเข้าเต็มจอเอง — นับเป็น user gesture จึงขอ fullscreen ได้
@@ -4961,7 +4994,7 @@ window.exitTourToQuiz = async function () {
             try { if (isFullscreen()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
             catch (err) { console.warn('[TOUR] ออกจากเต็มจอไม่สำเร็จ:', err); }
         }
-        $('tour-exit')?.classList.remove('on');
+        setTourChrome();   // ปุ่มยังอยู่ — ออกจากเต็มจอแล้วจะเปลี่ยนเป็น กลับหน้าเริ่ม
         window.AecQuiz.open({ phase: 'post' });
         return;
     }
