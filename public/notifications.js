@@ -33,42 +33,44 @@ window.AecNotifications = (function () {
          ต่างกันแค่ตัวเลขข้างในเป็นจำนวนแจ้งเตือนจริง ไม่ใช่เลขตายตัวใน markup
          min-width + padding ไว้เผื่อเลขสองหลัก จะยืดเป็นแคปซูลแทนที่จะล้นวงกลม */
       .notif-dot{position:absolute;top:-3px;right:-3px;min-width:14px;height:14px;padding:0 3px;
-        border-radius:9px;background:var(--red);color:#fff;font-size:9px;font-weight:800;
+        border-radius:9px;background:var(--red,#B91C1C);color:#fff;font-size:9px;font-weight:800;
         display:none;align-items:center;justify-content:center;line-height:1;box-sizing:border-box;}
       .notif-dot.on{display:flex;}
       .notif-panel{position:absolute;top:calc(100% + 9px);right:0;width:min(340px,calc(100vw - 24px));
-        background:var(--panel);border:1px solid var(--border);border-radius:12px;
-        box-shadow:0 18px 44px rgba(0,0,0,.55);z-index:900;display:none;overflow:hidden;}
+        background:var(--panel,#fff);border:1px solid var(--border,#E3E0E0);border-radius:12px;
+        box-shadow:0 18px 44px rgba(0,0,0,.28);z-index:900;display:none;overflow:hidden;
+        /* หน้าใหม่ (Console/Visitor) กระดิ่งเป็น <button> — ไม่ให้แผงรับจัดกลาง/ฟอนต์ของปุ่มมา */
+        text-align:left;cursor:default;font-weight:400;white-space:normal;}
       .notif-panel.on{display:block;}
       .notif-head{display:flex;align-items:center;justify-content:space-between;gap:8px;
-        padding:11px 13px;border-bottom:1px solid var(--border-soft);}
-      .notif-head b{font-size:12.5px;font-weight:800;color:var(--text-0);}
-      .notif-head button{background:none;border:none;color:var(--blue);font-size:11px;font-weight:700;
+        padding:11px 13px;border-bottom:1px solid var(--border-soft,#EEEBEB);}
+      .notif-head b{font-size:12.5px;font-weight:800;color:var(--text-0,#1B1F24);}
+      .notif-head button{background:none;border:none;color:var(--blue,#0F766E);font-size:11px;font-weight:700;
         cursor:pointer;font-family:inherit;padding:2px 4px;}
-      .notif-head button:disabled{color:var(--text-2);cursor:default;}
+      .notif-head button:disabled{color:var(--text-2,#6B7280);cursor:default;}
       .notif-list{max-height:min(60vh,380px);overflow-y:auto;}
-      .notif-item{display:flex;gap:10px;padding:11px 13px;border-bottom:1px solid var(--border-soft);
+      .notif-item{display:flex;gap:10px;padding:11px 13px;border-bottom:1px solid var(--border-soft,#EEEBEB);
         text-decoration:none;color:inherit;}
       /* แถวไม่ใช่ลิงก์แล้ว แต่ยังกดได้ — ต้องบอกด้วยเคอร์เซอร์ว่ากดได้
          เฉพาะแถวที่มีหน้าให้ไปต่อเท่านั้น แถวที่ไม่มีลิงก์กดแล้วไม่เกิดอะไร */
       .notif-item[data-link]{cursor:pointer;}
-      .notif-item:focus-visible{outline:2px solid var(--blue);outline-offset:-2px;}
+      .notif-item:focus-visible{outline:2px solid var(--blue,#0F766E);outline-offset:-2px;}
       .notif-item:last-child{border-bottom:none;}
-      .notif-item.unread{background:var(--blue-soft);}
-      .notif-item:hover{background:var(--panel-2);}
+      .notif-item.unread{background:var(--blue-soft,#EEF6F5);}
+      .notif-item:hover{background:var(--panel-2,#F6F3F3);}
       .notif-item .ni-ic{font-size:15px;line-height:1.3;flex-shrink:0;}
-      .notif-item .ni-t{display:block;font-size:12px;font-weight:700;color:var(--text-0);line-height:1.45;}
-      .notif-item .ni-b{display:block;font-size:11px;color:var(--text-1);line-height:1.55;margin-top:2px;}
-      .notif-item .ni-w{display:block;font-size:10px;color:var(--text-2);margin-top:4px;}
-      .notif-empty{padding:26px 14px;text-align:center;color:var(--text-2);font-size:11.5px;line-height:1.7;}
+      .notif-item .ni-t{display:block;font-size:12px;font-weight:700;color:var(--text-0,#1B1F24);line-height:1.45;}
+      .notif-item .ni-b{display:block;font-size:11px;color:var(--text-1,#4B5460);line-height:1.55;margin-top:2px;}
+      .notif-item .ni-w{display:block;font-size:10px;color:var(--text-2,#6B7280);margin-top:4px;}
+      .notif-empty{padding:26px 14px;text-align:center;color:var(--text-2,#6B7280);font-size:11.5px;line-height:1.7;}
       /* ปุ่มลบรายการ — จางไว้ก่อน ชัดขึ้นเมื่อเอาเมาส์ไปที่แถวนั้น
          ไม่ใช้ title ของ browser เพราะป้ายแบบนั้นเด้งช้าและค้างทับของอื่น */
       .notif-item{position:relative;}
       .notif-item .ni-x{position:absolute;top:8px;right:8px;background:none;border:none;cursor:pointer;
-        color:var(--text-2);font-size:12px;line-height:1;padding:4px 5px;border-radius:6px;
+        color:var(--text-2,#6B7280);font-size:12px;line-height:1;padding:4px 5px;border-radius:6px;
         opacity:0;transition:opacity .15s,background .15s;font-family:inherit;}
       .notif-item:hover .ni-x,.notif-item .ni-x:focus-visible{opacity:1;}
-      .notif-item .ni-x:hover{background:var(--panel);color:var(--red);}
+      .notif-item .ni-x:hover{background:var(--panel,#fff);color:var(--red,#B91C1C);}
       .notif-item .ni-w{padding-right:22px;}
       /* จอสัมผัสไม่มี hover ถ้าซ่อนไว้จะกดลบไม่ได้เลย */
       @media (hover:none){ .notif-item .ni-x{opacity:.65;} }
@@ -209,7 +211,7 @@ window.AecNotifications = (function () {
     bell.insertAdjacentHTML('beforeend', `
       <span class="notif-dot" id="aec-notif-dot"></span>
       <div class="notif-panel" id="aec-notif-panel" role="dialog" aria-label="การแจ้งเตือน">
-        <div class="notif-head"><b>การแจ้งเตือน</b><span style="display:flex;gap:2px;"><button type="button" data-readall>อ่านทั้งหมดแล้ว</button><button type="button" data-clearall style="color:var(--text-2);">ล้างทั้งหมด</button></span></div>
+        <div class="notif-head"><b>การแจ้งเตือน</b><span style="display:flex;gap:2px;"><button type="button" data-readall>อ่านทั้งหมดแล้ว</button><button type="button" data-clearall style="color:var(--text-2,#6B7280);">ล้างทั้งหมด</button></span></div>
         <div class="notif-list"></div>
       </div>`);
 
