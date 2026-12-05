@@ -93,6 +93,33 @@
       font-size:12px;font-weight:600;color:#fff;
       background:rgba(0,0,0,0.35);padding:4px 10px;border-radius:999px;
     }
+    /* กด ▶ แล้วโหลดโลก 3D จริง (โหมดตัวอย่าง: กล้องวนรอบโรงงาน ไม่มี UI) — ไม่โหลดเองตอนเปิดหน้า
+       เพราะโมเดลโรงงานใหญ่มาก จะทำให้หน้า Login ช้าและกินเครื่องโดยที่ผู้ใช้ยังไม่ได้ขอดู */
+    .preview iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;background:#0F1A2A;}
+    .preview .play{
+      position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;
+      width:64px;height:64px;border-radius:50%;border:0;cursor:pointer;
+      background:rgba(255,255,255,0.94);color:var(--ink);
+      display:flex;align-items:center;justify-content:center;
+      box-shadow:0 8px 24px rgba(0,0,0,0.25);transition:transform .15s ease;
+    }
+    .preview .play:hover{transform:translate(-50%,-50%) scale(1.06);}
+    .preview .stop{
+      position:absolute;right:10px;top:10px;z-index:2;height:32px;padding:0 12px;border-radius:999px;border:0;
+      background:rgba(0,0,0,0.45);color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;
+    }
+    .preview .stop:hover{background:rgba(0,0,0,0.6);}
+    .preview .tag{z-index:2;}
+    .preview-loading{
+      position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;gap:10px;
+      color:#fff;font-size:13px;background:rgba(15,26,42,0.55);
+    }
+    .preview-loading[hidden],.preview .play[hidden],.preview .stop[hidden]{display:none;}
+    .preview .spin{
+      width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,0.35);border-top-color:#fff;
+      animation:spin .7s linear infinite;
+    }
+    .preview.live::after{display:none;}
     @keyframes slowPan{from{transform:translate(-2%,-1%) scale(1);}to{transform:translate(2%,1%) scale(1.05);}}
     @media (prefers-reduced-motion: reduce){ .preview img{animation:none;} }
     .demo-text{margin:0;font-size:14px;line-height:1.7;color:var(--ink-2);}
@@ -285,9 +312,14 @@
       <div class="cards">
         <!-- ซ้าย: โมเดลตัวอย่าง -->
         <section class="card" aria-labelledby="demoTitle">
-          <div class="preview">
-            <img src="Background.png" alt="">
-            <span class="tag" data-i18n="previewTag">ภาพตัวอย่างโรงงาน</span>
+          <div class="preview" id="preview">
+            <img src="Background.png" alt="" id="previewPoster">
+            <button type="button" class="play" id="playBtn" onclick="playPreview()" data-i18n-aria="playAria" aria-label="เล่นโมเดล 3D ตัวอย่าง">
+              <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>
+            </button>
+            <div class="preview-loading" id="previewLoading" hidden><span class="spin"></span><span data-i18n="previewLoading">กำลังโหลดโมเดล 3D...</span></div>
+            <button type="button" class="stop" id="stopBtn" onclick="stopPreview()" hidden data-i18n="stop">หยุด</button>
+            <span class="tag" id="previewTag" data-i18n="previewTag">ภาพตัวอย่างโรงงาน</span>
           </div>
           <h2 id="demoTitle" data-i18n="demoTitle">รับชมโมเดลตัวอย่าง</h2>
           <p class="demo-text" data-i18n="demoText">ดูโรงงานก๊าซชีวภาพในรูปแบบ 3D หมุนและสำรวจอุปกรณ์ก่อนเข้าใช้งานจริง</p>
@@ -344,14 +376,14 @@
   <script>
   // ---------- ภาษา (จำไว้ในเครื่อง) ----------
   const I18N = {
-    th: { welcome:'ยินดีต้อนรับ', heading:'เข้าสู่ AEC VERSE', previewTag:'ภาพตัวอย่างโรงงาน',
+    th: { welcome:'ยินดีต้อนรับ', heading:'เข้าสู่ AEC VERSE', previewTag:'ภาพตัวอย่างโรงงาน', playAria:'เล่นโมเดล 3D ตัวอย่าง', previewLoading:'กำลังโหลดโมเดล 3D...', stop:'หยุด',
           demoTitle:'รับชมโมเดลตัวอย่าง', demoText:'ดูโรงงานก๊าซชีวภาพในรูปแบบ 3D หมุนและสำรวจอุปกรณ์ก่อนเข้าใช้งานจริง', demoButton:'เริ่มทัวร์ตัวอย่าง',
           staff:'เจ้าหน้าที่เข้าสู่ระบบ', email:'อีเมล', password:'รหัสผ่าน', emailPh:'name@company.com', passwordPh:'กรอกรหัสผ่าน',
           remember:'จดจำฉันไว้', forgot:'ลืมรหัสผ่าน?', signIn:'เข้าสู่ระบบ', signingIn:'กำลังเข้าสู่ระบบ...', signedIn:'✓ สำเร็จ กำลังพาเข้าสู่ระบบ...',
           google:'เข้าสู่ระบบด้วย Google', noAccount:'ยังไม่มีบัญชี?', signUp:'สมัครสมาชิก', partner:'พัฒนาร่วมกับ',
           demoNeedLogin:'ทัวร์โรงงานต้องเข้าสู่ระบบก่อน — กรอกอีเมลและรหัสผ่านด้านล่าง แล้วระบบจะพาไปหน้าทัวร์ให้ทันที',
           showPw:'แสดงรหัสผ่าน', hidePw:'ซ่อนรหัสผ่าน', title:'AEC VERSE — เข้าสู่ระบบ' },
-    en: { welcome:'Welcome', heading:'Sign in to AEC VERSE', previewTag:'Plant preview',
+    en: { welcome:'Welcome', heading:'Sign in to AEC VERSE', previewTag:'Plant preview', playAria:'Play the 3D demo model', previewLoading:'Loading the 3D model...', stop:'Stop',
           demoTitle:'Preview the demo model', demoText:'Explore the biogas plant in 3D, rotate it and look at the equipment before you start.', demoButton:'Start demo tour',
           staff:'Staff sign in', email:'Email', password:'Password', emailPh:'name@company.com', passwordPh:'Enter your password',
           remember:'Remember me', forgot:'Forgot password?', signIn:'Sign in', signingIn:'Signing in...', signedIn:'✓ Signed in, taking you there...',
@@ -370,6 +402,7 @@
     document.title = t('title');
     document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
     document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+    document.querySelectorAll('[data-i18n-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
     document.getElementById('langTh').setAttribute('aria-pressed', String(LANG === 'th'));
     document.getElementById('langEn').setAttribute('aria-pressed', String(LANG === 'en'));
     syncEye();
@@ -408,6 +441,53 @@
       void f.offsetWidth; // reflow กันแอนิเมชันไม่เล่นซ้ำถ้า error ติดกันสองครั้ง
       f.classList.add('shake');
     });
+  }
+
+  // ---------- ตัวอย่างโมเดล 3D: กด ▶ แล้วโหลดโลกจริงในโหมดตัวอย่าง (กล้องวนรอบ ไม่มี UI ไม่เบลอ) ----------
+  let previewTimer = 0;
+  function previewStatus(frame){
+    // อ่านสถานะจากข้อความโหลดโมเดลในโลก 3D (โดเมนเดียวกัน) — โหลดเสร็จหรือพังค่อยเอาตัวโหลดออก
+    try {
+      const el = frame.contentDocument && frame.contentDocument.getElementById('factory-status');
+      const s = el ? el.textContent : '';
+      if (s.indexOf('✓') === 0) return 'ok';
+      if (s.indexOf('❌') === 0) return 'fail';
+    } catch (e) {}
+    return 'loading';
+  }
+  function playPreview(){
+    const box = document.getElementById('preview');
+    if (box.querySelector('iframe')) return;
+    const f = document.createElement('iframe');
+    f.src = 'index.html?mode=viewer&preview=1';
+    f.title = t('previewTag');
+    f.setAttribute('tabindex', '-1');                 // ดูอย่างเดียว ไม่ให้ Tab หลงเข้าไปในโลก
+    box.insertBefore(f, document.getElementById('playBtn'));
+    box.classList.add('live');
+    document.getElementById('playBtn').hidden = true;
+    document.getElementById('stopBtn').hidden = false;
+    document.getElementById('previewLoading').hidden = false;
+    const started = Date.now();
+    clearInterval(previewTimer);
+    previewTimer = setInterval(() => {
+      const s = previewStatus(f);
+      // ยังไม่มีโมเดลในห้อง/ช้าเกิน 60 วิ -> เลิกรอ ให้เห็นฉากเท่าที่มี
+      if (s !== 'loading' || Date.now() - started > 60000) {
+        clearInterval(previewTimer);
+        document.getElementById('previewLoading').hidden = true;
+      }
+    }, 500);
+  }
+  function stopPreview(){
+    clearInterval(previewTimer);
+    const box = document.getElementById('preview');
+    const f = box.querySelector('iframe');
+    if (f) f.remove();                                   // เอาออกทั้งตัว = คืนหน่วยความจำ/การ์ดจอ
+    box.classList.remove('live');
+    document.getElementById('playBtn').hidden = false;
+    document.getElementById('stopBtn').hidden = true;
+    document.getElementById('previewLoading').hidden = true;
+    document.getElementById('playBtn').focus();
   }
 
   // ปลายทางหลังล็อกอิน: ?next= จาก URL (เช่นสแกน QR) หรือหน้าทัวร์ ถ้าผู้ใช้กด "เริ่มทัวร์ตัวอย่าง" ก่อน
