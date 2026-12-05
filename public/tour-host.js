@@ -59,6 +59,14 @@
 
     if (d.type === 'aec_tour_start' || d.type === 'aec_tour_resume') { await enterFullscreen(); return; }
 
+    // จบรอบเยี่ยมชมแต่อยู่หน้าเดิม (แบบทดสอบเปิดเป็น popup ในโลก 3D) — แค่ออกจากเต็มจอ
+    if (d.type === 'aec_tour_end') {
+      unlockEscape();
+      try { if (document.fullscreenElement) await document.exitFullscreen(); }
+      catch (err) { console.warn('[TOUR-HOST] ออกจากเต็มจอไม่สำเร็จ:', err); }
+      reportState();
+      return;
+    }
     if (d.type === 'aec_tour_exit') {
       unlockEscape();
       try { if (document.fullscreenElement) await document.exitFullscreen(); }

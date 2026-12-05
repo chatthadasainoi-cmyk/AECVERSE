@@ -23,17 +23,21 @@ const SUPABASE_BUCKET = 'models';
 // (index.html) ไม่ได้โหลดไฟล์นั้น เดิมโค้ดดูแค่ supabaseClient จึงไม่เคยได้ token ในโลก 3D
 // ผลคือ server ไม่รู้ว่าเป็นใคร ไม่ส่งร่างส่วนตัวมาให้ ผู้ใช้เลยกลับไปใส่ร่างเริ่มต้นทุกครั้ง
 let _aecSbFallback = null;
+// client ตัวเดียวของหน้านี้ (สร้างซ้ำหลายตัวแล้ว Supabase จะเตือน Multiple GoTrueClient)
+// quiz-popup.js ใช้ตัวนี้บันทึกประวัติแบบทดสอบ
+window.aecSupabaseClient = function () {
+    if (typeof supabaseClient !== 'undefined' && supabaseClient) return supabaseClient;
+    if (!_aecSbFallback) {
+        if (!window.supabase || typeof window.supabase.createClient !== 'function') return null;
+        _aecSbFallback = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    }
+    return _aecSbFallback;
+};
 async function aecAccessToken() {
     try {
-        if (typeof supabaseClient !== 'undefined' && supabaseClient) {
-            const { data } = await supabaseClient.auth.getSession();
-            return data?.session?.access_token || null;
-        }
-        if (!_aecSbFallback) {
-            if (!window.supabase || typeof window.supabase.createClient !== 'function') return null;
-            _aecSbFallback = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-        }
-        const { data } = await _aecSbFallback.auth.getSession();
+        const client = window.aecSupabaseClient();
+        if (!client) return null;
+        const { data } = await client.auth.getSession();
         return data?.session?.access_token || null;
     } catch (err) {
         console.warn('[AUTH] อ่าน session ไม่สำเร็จ:', err);
@@ -783,9 +787,16 @@ let isFreeLook = VIEWER_MODE;
 const freeLookSpeed = 0.2;
 
 function isTypingInField() {
-    const t = document.activeElement.tagName;
+    // แบบทดสอบ popup เปิดอยู่ = ปุ่มทั้งหมดเป็นของ popup ไม่ใช่ของตัวละคร
+    if (window.AecQuiz && window.AecQuiz.isOpen()) return true;
+    const t = document.activeElement && document.activeElement.tagName;
     return t === 'INPUT' || t === 'TEXTAREA';
 }
+// เปิดแบบทดสอบตอนกำลังกดเดินค้าง -> ปล่อยปุ่มให้หมด ตัวละครจะได้ไม่เดินต่อเองข้างหลัง popup
+window.addEventListener('aec:quiz-open', () => {
+    moveStatus.forward = moveStatus.backward = moveStatus.left = moveStatus.right = false;
+    safeCall(cancelAutoWalk, 'quiz-open cancelAutoWalk');
+});
 
 // ---------- ปุ่มควบคุมที่ผู้ใช้เปลี่ยนเองได้ (ตั้งค่าที่หน้า Settings → world-prefs.js) ----------
 const BIND_DEFAULTS = { forward: 'w', backward: 's', left: 'a', right: 'd', jump: ' ', mic: 'v', chat: '/', freelook: 'f', resetcam: 'r', focus: 'g' };
@@ -4904,10 +4915,24 @@ window.dismissTourPrompt = function () { $('tour-left-fs')?.classList.remove('on
 
 // จบการเยี่ยมชม -> ออกจากเต็มจอแล้วไปหน้าแบบทดสอบ
 // โลก 3D อยู่ใน iframe (same-origin) จึงต้องพาทั้งหน้าไป ไม่ใช่เปลี่ยนแค่ใน iframe
+// ค่าเริ่มต้น: เปิดแบบทดสอบเป็น popup ทับโลก 3D (quiz-popup.js) ไม่ต้องโหลดหน้าใหม่
+// ใส่ ?quiz=page ใน URL เพื่อกลับไปใช้แบบเดิม (ไปหน้า PublicKnowledge.html)
+const QUIZ_AS_POPUP = new URLSearchParams(location.search).get('quiz') !== 'page';
 window.exitTourToQuiz = async function () {
     tourMode = false;
     unlockEscapeKey();
     dismissTourPrompt();
+    if (QUIZ_AS_POPUP && window.AecQuiz) {
+        // ออกจากเต็มจอเหมือนเดิม แต่ไม่เปลี่ยนหน้า (ในเฟรม: หน้าแม่เป็นคนออกให้)
+        if (inHostFrame) askHost('aec_tour_end');
+        else {
+            try { if (isFullscreen()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
+            catch (err) { console.warn('[TOUR] ออกจากเต็มจอไม่สำเร็จ:', err); }
+        }
+        $('tour-exit')?.classList.remove('on');
+        window.AecQuiz.open({ phase: 'post' });
+        return;
+    }
     // ในเฟรม: หน้าแม่ต้องเป็นคนปลดล็อก ออกจากเต็มจอ และเปลี่ยนหน้า (เฟรมทำเองไม่ได้)
     if (inHostFrame && askHost('aec_tour_exit', { url: QUIZ_AFTER_TOUR })) return;
     try { if (isFullscreen()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
