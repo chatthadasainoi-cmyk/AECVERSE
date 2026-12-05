@@ -209,35 +209,97 @@
   function openQuiz(phase) {
     let q = null;
     try { q = world.contentWindow && world.contentWindow.AecQuiz; } catch (e) {}
-    if (!q) { window.location.href = 'PublicKnowledge.html?phase=' + phase; return; }
+    if (!q) { go('knowledge'); return; }   // โลก 3D ปิดอยู่ (เช่นเปิด Digital Twin) -> ใช้หน้าแบบทดสอบในแผงแทน
     q.open({ phase });
     try { world.focus(); } catch (e) {}
   }
 
-  // ---------- แผงย่อย: ตั้งตัวละคร ----------
-  function openSheet(title, url) {
-    $('sheetTitle').textContent = title;
-    $('sheetFrame').title = title;
-    $('sheetFrame').src = url;
-    $('sheet').hidden = false;
-    $('sheetBack').focus();
+  // ---------- เมนูหน้าอื่น: เปิดในแผงขวา โลก 3D ไม่รีโหลด ----------
+  const ROUTES = {
+    missions:  { title: 'ภารกิจของฉัน' },
+    plant:     { title: 'ข้อมูลโรงงาน', file: 'PublicHome.html' },
+    twin:      { title: 'Digital Twin', file: 'PublicDigitalTwin.html', full: true },  // มีโลก 3D ของตัวเอง
+    process:   { title: 'กระบวนการผลิต', file: 'PublicProcess.html' },
+    knowledge: { title: 'แบบทดสอบ', file: 'PublicKnowledge.html' },
+    avatar:    { title: 'ตั้งตัวละคร', file: 'PublicAvatar.html' },
+    about:     { title: 'เกี่ยวกับเรา', file: 'PublicAboutUs.html' },
+    settings:  { title: 'ตั้งค่าแชท/เสียง', file: 'PublicSettings.html' },
+  };
+  const FILE_TO_ROUTE = {};
+  Object.keys(ROUTES).forEach(k => { if (ROUTES[k].file) FILE_TO_ROUTE[ROUTES[k].file] = k; });
+  let route = 'missions';
+  let worldUrl = 'index.html';
+  let worldUnloaded = false;
+
+  function loadWorld() { worldReady = false; worldUnloaded = false; world.src = worldUrl; }
+
+  function go(name, opts) {
+    if (!ROUTES[name]) name = 'missions';
+    const r = ROUTES[name];
+    const keepFrame = opts && opts.keepFrame;
+    route = name;
+    document.querySelectorAll('#menu .mtab').forEach(t => {
+      if (t.dataset.route === name) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+    });
+    document.body.dataset.mode = !r.file ? '' : r.full ? 'full' : 'page';
+    const sheet = $('sheet'), frame = $('sheetFrame');
+    if (!r.file) {
+      sheet.hidden = true;
+      frame.src = 'about:blank';
+    } else {
+      $('sheetTitle').textContent = r.title;
+      frame.title = r.title;
+      $('sheetPop').href = r.file;
+      if (!keepFrame) frame.src = r.file;
+      sheet.hidden = false;
+    }
+    // Digital Twin โหลดโมเดลหนักของตัวเอง -> ปิดโลกหลักไว้ก่อน กันโหลดสองชุดพร้อมกัน
+    if (r.full && !worldUnloaded) { worldUnloaded = true; worldReady = false; world.src = 'about:blank'; }
+    else if (!r.full && worldUnloaded) loadWorld();
+    const hash = name === 'missions' ? '' : '#' + name;
+    if (location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash);
+    document.title = 'AEC VERSE — ' + r.title;
+    render();
   }
-  function closeSheet() {
-    $('sheet').hidden = true;
-    $('sheetFrame').src = 'about:blank';
-  }
-  // ซ่อนเมนูข้าง/หัวเว็บของหน้าที่เปิดในแผงย่อย (โดเมนเดียวกัน)
+
+  $('menu').addEventListener('click', e => {
+    const b = e.target.closest('[data-route]');
+    if (b) go(b.dataset.route);
+  });
+  window.addEventListener('hashchange', () => go(location.hash.slice(1) || 'missions'));
+
+  // หน้าที่เปิดในแผง: ซ่อนเมนูข้าง/หัวเว็บของมันเอง + ดูว่ามันพาไปหน้าไหนต่อ
   $('sheetFrame').addEventListener('load', () => {
+    let d = null, file = '';
     try {
-      const d = $('sheetFrame').contentDocument;
-      if (!d || !d.head) return;
+      d = $('sheetFrame').contentDocument;
+      file = (d.location.pathname.split('/').pop() || '');
+    } catch (e) { return; }
+    if (!file || file === 'blank') return;
+    if (file === 'Login.html') { window.location.href = 'Login.html'; return; }
+    // ลิงก์ในหน้าพาไปทัวร์/หน้านี้เอง -> กลับมาที่ภารกิจ (โลก 3D อยู่ด้านซ้ายแล้ว)
+    if (file === 'PublicVirtualTour.html' || file === 'Visitor.html') { go('missions'); return; }
+    if (FILE_TO_ROUTE[file] && FILE_TO_ROUTE[file] !== route) go(FILE_TO_ROUTE[file], { keepFrame: true });
+    try {
       const st = d.createElement('style');
-      st.textContent = '.sidebar,.topbar,#portal-sidebar{display:none !important}'
+      // ธีมสว่าง AE&C ให้เข้ากับหน้านี้ (ตัวแปรสีชุดเดียวกับ public-portal.css)
+      st.textContent = '.sidebar,.topbar,#portal-sidebar,#portal-topbar{display:none !important}'
+        + 'html.aecfx::before{display:none !important}a[href="Visitor.html"]{display:none !important}'
         + '.app-shell{display:block !important}.page{margin:0 !important;width:auto !important}'
-        + '.page-content{padding:14px !important}';
+        + '.page-content{padding:14px !important}'
+        + ':root{--bg-0:#F7F5F5;--bg-1:#FFFFFF;--panel:#FFFFFF;--panel-2:#F3F2F2;--panel-3:#ECE9E9;'
+        + '--border:#E3E0E0;--border-soft:#ECE9E9;--text-0:#1B1F24;--text-1:#4B5460;--text-2:#6B7280;'
+        + '--blue:#1D4ED8;--blue-soft:rgba(29,78,216,0.10);--green:#0F766E;--green-2:#0B5D57;--green-soft:rgba(15,118,110,0.10);'
+        + '--yellow:#B45309;--yellow-soft:rgba(180,83,9,0.10);--teal:#0E7490;--teal-soft:rgba(14,116,144,0.10);'
+        + '--red:#B91C1C;--red-soft:rgba(185,28,28,0.10);--purple:#7E22CE;--purple-soft:rgba(126,34,206,0.10)}'
+        + 'body{background:#F7F5F5 !important;color:#1B1F24;font-family:"IBM Plex Sans Thai",system-ui,sans-serif}'
+        + '.btn:hover,.btn-sm:hover{box-shadow:0 4px 12px rgba(20,26,34,0.12) !important}'
+        // ภาพฉากโรงงานพื้นมืด (เช่นหัวหน้า Home) คงตัวอักษรสีสว่างไว้ ไม่งั้นอ่านไม่ออก
+        + '.scene-box{--text-0:#eef2f7;--text-1:#c3ccd8;--text-2:#9aa7b8;--border:#2a3545;--panel:#0e131c;--panel-2:#111826;--green:#22c55e;color:#eef2f7}';
       d.head.appendChild(st);
     } catch (e) { /* ไม่ใช่โดเมนเดียวกัน */ }
   });
+  function closeSheet() { go('missions'); }
 
   // ---------- กดขั้นบนแถบเส้นทาง ----------
   $('steps').addEventListener('click', e => {
@@ -245,9 +307,10 @@
     if (!li) return;
     const s = state();
     switch (li.dataset.step) {
-      case 'avatar': openSheet('ตั้งตัวละคร', 'PublicAvatar.html'); break;
+      case 'avatar': go('avatar'); break;
       case 'pre': openQuiz('pre'); break;
       case 'tour': {
+        if (route !== 'missions') go('missions');
         const next = missions.find(m => !viewed()[m.id]);
         const btn = next && document.querySelector('[data-walk="' + CSS.escape(next.id) + '"]');
         (btn || $('missions')).scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -290,8 +353,7 @@
       render();
       setTimeout(() => {
         closeSheet();
-        worldReady = false;
-        world.src = world.src;    // โหลดโลกใหม่ให้ใส่ตัวละครที่เพิ่งบันทึก
+        loadWorld();    // โหลดโลกใหม่ให้ใส่ตัวละครที่เพิ่งบันทึก
         toast('✓ บันทึกตัวละครแล้ว กำลังโหลดโลกใหม่', true);
       }, 900);
     }
@@ -330,11 +392,13 @@
 
     if (window.AecViewTabs) window.AecViewTabs.mount($('viewTabs'), world);
     const focus = new URLSearchParams(location.search).get('focus');
-    world.src = 'index.html' + (focus ? '?focus=' + encodeURIComponent(focus) : '');
-    render();
+    worldUrl = 'index.html' + (focus ? '?focus=' + encodeURIComponent(focus) : '');
+    const first = location.hash.slice(1);
+    if (ROUTES[first] && ROUTES[first].full) go(first);   // เปิดตรงมาที่ Digital Twin ไม่ต้องโหลดโลกหลัก
+    else { loadWorld(); go(first || 'missions'); }
     setInterval(poll, 700);
   })();
 
   // ให้ชุดทดสอบเรียกได้
-  window.__visitor = { state, render, poll, get meta() { return meta; } };
+  window.__visitor = { state, render, poll, go, get route() { return route; }, get meta() { return meta; } };
 })();
