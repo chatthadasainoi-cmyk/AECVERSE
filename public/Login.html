@@ -1,716 +1,503 @@
 <!DOCTYPE html>
-  <html lang="th">
-  <head>
-    <meta charset="UTF-8">
-    <title>AEC VERSE — Sign In</title>
-    <link rel="icon" type="image/png" href="Logo.png">
-    <script src="page-transitions.js"></script>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="supabaseClient.js"></script>
-    <style>
-      :root{
-          --bg-0:#050b14;
-          --bg-1:#0a1420;
-          --panel:#0c1826;
-          --panel-border:#1c2c3f;
-          --field-bg:#0e1b29;
-          --field-border:#243347;
-          --text-0:#f4f8fb;
-          --text-1:#a8b7c7;
-          --text-2:#6d7f92;
-          --accent-green:#4ade80;
-          --accent-green-deep:#22c55e;
-          --accent-blue:#3b82f6;
-          --accent-cyan:#22d3ee;
-          --danger:#ef4444;
-          --radius-lg:18px;
-          --radius-md:12px;
-      }
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>AEC VERSE — เข้าสู่ระบบ</title>
+  <link rel="icon" type="image/png" href="Logo.png">
+  <script src="page-transitions.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabaseClient.js"></script>
+  <!--
+    หน้า Login ธีมแดง AE&C (ตามแบบ LoginRed ของทีม)
+    logic การล็อกอินเหมือนหน้าเดิมทุกอย่าง — เปลี่ยนแค่หน้าตา + เพิ่มกด Enter เพื่อเข้าสู่ระบบ + สลับภาษา TH/EN
+    หน้าเดิมยังเปิดได้ที่ Login-classic.html (ไว้เทียบ/ถอยกลับ)
+  -->
+  <style>
+    :root{
+      --accent:#C4140C;
+      --accent-dark:#9E100A;
+      --ink:#1B1F24;
+      --ink-2:#4B5460;
+      --line:#DDE1E6;
+      --field-line:#C9CFD6;
+      --radius:18px;
+    }
+    *{box-sizing:border-box;}
+    html,body{margin:0;padding:0;}
+    body{
+      min-height:100vh;
+      background:linear-gradient(180deg,#FDFCFC 0%,#F3EDED 100%);
+      color:var(--ink);
+      font-family:"IBM Plex Sans Thai",system-ui,sans-serif;
+      position:relative;
+      overflow-x:hidden;
+    }
+    a{color:var(--accent-dark);}
+    a:hover{color:#6E0B07;}
+    button,input{font-family:inherit;}
+    :focus-visible{outline:3px solid rgba(196,20,12,0.35);outline-offset:2px;}
 
-      *{box-sizing:border-box;}
-      html,body{margin:0;padding:0;}
-      body{
-          background:radial-gradient(1200px 800px at 15% 10%, #0d1c2c 0%, var(--bg-0) 55%), var(--bg-0);
-          color:var(--text-0);
-          font-family:"Inter",system-ui,sans-serif;
-          min-height:100vh;
-          display:flex;
-          align-items:center;
-          justify-content:center;
-          padding:28px;
-      }
+    .top-bar{position:fixed;left:0;right:0;top:0;height:6px;background:var(--accent);z-index:5;}
+    .plant-bg{position:fixed;left:0;bottom:0;width:100%;height:460px;z-index:0;pointer-events:none;}
 
-      .shell{
-          width:100%;
-          max-width:1500px;
-      }
+    .page{
+      position:relative;z-index:1;
+      min-height:100vh;
+      display:flex;flex-direction:column;gap:24px;
+      padding:28px 48px 24px;
+    }
 
-      .card-outer{
-          display:grid;
-          grid-template-columns:1.35fr 1fr;
-          gap:28px;
-          background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0));
-          border:1px solid var(--panel-border);
-          border-radius:22px;
-          padding:20px;
-      }
+    /* ---------- ส่วนหัว ---------- */
+    header{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;}
+    .brand{display:flex;align-items:center;gap:14px;}
+    .brand img{width:60px;height:60px;object-fit:contain;}
+    .brand-name{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:28px;letter-spacing:.5px;}
+    .brand-name span{color:var(--accent);}
+    .lang{display:flex;gap:2px;padding:3px;border:1px solid var(--field-line);border-radius:999px;background:#fff;}
+    .lang button{
+      height:36px;min-width:48px;border:0;border-radius:999px;background:transparent;color:var(--ink);
+      font-size:13px;font-weight:700;cursor:pointer;transition:background-color .16s ease,color .16s ease;
+    }
+    .lang button[aria-pressed="true"]{background:var(--accent);color:#fff;}
 
-      /* ---------- LEFT: hero / factory panel ---------- */
-      .hero{
-          position:relative;
-          border-radius:16px;
-          overflow:hidden;
-          min-height:760px;
-          background:
-            radial-gradient(700px 500px at 70% 30%, rgba(34,197,94,0.10), transparent 60%),
-            radial-gradient(600px 400px at 30% 80%, rgba(59,130,246,0.10), transparent 60%),
-            linear-gradient(180deg, #060d16 0%, #04090f 100%);
-          border:1px solid #10202f;
-      }
+    /* ---------- กลางหน้า ---------- */
+    main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;}
+    .hello{text-align:center;}
+    .hello p{margin:0;font-size:18px;color:var(--ink-2);}
+    .hello h1{margin:0;font-size:36px;line-height:1.35;}
 
-      .hero-bg{
-          position:absolute;
-          inset:0;
-          width:100%;
-          height:100%;
-          object-fit:cover;
-          object-position:center;
-          z-index:0;
-      }
+    .cards{width:100%;max-width:960px;display:flex;flex-wrap:wrap;gap:24px;align-items:stretch;}
+    .card{
+      flex:1 1 400px;min-width:0;
+      background:#fff;border:1px solid var(--line);border-radius:var(--radius);
+      padding:26px;display:flex;flex-direction:column;gap:14px;
+      box-shadow:0 14px 40px rgba(20,26,34,0.08);
+    }
+    .card h2{margin:0;font-size:20px;}
 
-      .hero-overlay{
-          position:absolute;
-          inset:0;
-          z-index:1;
-          pointer-events:none;
-          background:
-            linear-gradient(180deg, rgba(3,7,13,0.05) 0%, rgba(3,7,13,0.35) 55%, rgba(3,7,13,0.85) 100%),
-            linear-gradient(90deg, rgba(3,7,13,0.55) 0%, rgba(3,7,13,0.05) 35%, transparent 60%);
-      }
+    /* ภาพตัวอย่างโรงงาน — ยังไม่มีไฟล์วิดีโอ ใช้ภาพนิ่งเลื่อนช้าๆ แทน (ไม่โหลดโลก 3D จริงในหน้า Login) */
+    .preview{position:relative;height:256px;border-radius:12px;overflow:hidden;background:#0F1A2A;}
+    .preview img{
+      position:absolute;inset:-6%;width:112%;height:112%;object-fit:cover;
+      animation:slowPan 18s ease-in-out infinite alternate;
+    }
+    .preview::after{
+      content:"";position:absolute;inset:0;
+      background:linear-gradient(180deg,rgba(15,26,42,0) 55%,rgba(15,26,42,0.55) 100%);
+    }
+    .preview .tag{
+      position:absolute;left:12px;bottom:10px;z-index:1;
+      font-size:12px;font-weight:600;color:#fff;
+      background:rgba(0,0,0,0.35);padding:4px 10px;border-radius:999px;
+    }
+    @keyframes slowPan{from{transform:translate(-2%,-1%) scale(1);}to{transform:translate(2%,1%) scale(1.05);}}
+    @media (prefers-reduced-motion: reduce){ .preview img{animation:none;} }
+    .demo-text{margin:0;font-size:14px;line-height:1.7;color:var(--ink-2);}
 
-      .hero-top{
-          position:relative;
-          z-index:2;
-          padding:34px 40px 0 40px;
-          display:flex;
-          align-items:flex-start;
-          justify-content:space-between;
-      }
+    .btn-outline{
+      margin-top:auto;height:48px;width:100%;
+      border:1.5px solid var(--accent);border-radius:10px;background:#fff;color:var(--accent);
+      font-size:15px;font-weight:600;cursor:pointer;
+      transition:background-color .16s ease,transform .14s ease;
+    }
+    .btn-outline:hover{background:#FDF1F0;}
 
-      .brand{
-          display:flex;
-          align-items:center;
-          gap:16px;
-      }
+    /* ---------- ฟอร์ม ---------- */
+    .field{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:500;}
+    .field input{
+      height:46px;width:100%;
+      border:1px solid var(--field-line);border-radius:10px;background:#fff;
+      padding:0 14px;font-size:15px;color:var(--ink);outline:none;
+    }
+    .field input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(196,20,12,0.12);}
+    .pw-wrap{position:relative;display:block;}
+    .pw-wrap input{padding-right:52px;}
+    .toggle-eye{
+      position:absolute;right:4px;top:2px;width:42px;height:42px;
+      border:0;background:transparent;cursor:pointer;color:var(--ink-2);
+      display:flex;align-items:center;justify-content:center;border-radius:8px;
+    }
+    .toggle-eye:hover{color:var(--ink);}
 
-      .brand-mark{
-          width:66px;height:66px;flex-shrink:0;
-          object-fit:contain;
-      }
+    .row-between{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;flex-wrap:wrap;}
+    .remember{display:flex;align-items:center;gap:8px;min-height:28px;cursor:pointer;user-select:none;}
+    .remember input{width:18px;height:18px;margin:0;accent-color:var(--accent);cursor:pointer;}
 
-      .brand-name{
-          font-family:"Sora",sans-serif;
-          line-height:1;
-      }
+    .auth-error,.auth-info{border-radius:10px;padding:10px 14px;font-size:13.5px;line-height:1.6;}
+    .auth-error{background:#FDECEA;border:1px solid #F1B8B2;color:#8A1C12;}
+    .auth-info{background:#F3F6FA;border:1px solid #CBD5E1;color:#334155;}
 
-      .brand-name .aec{
-          font-size:30px;
-          font-weight:800;
-          letter-spacing:1px;
-          color:var(--text-0);
-          display:block;
-      }
+    .btn-signin{
+      height:48px;width:100%;border:0;border-radius:10px;
+      background:var(--accent);color:#fff;font-size:15px;font-weight:600;cursor:pointer;
+      position:relative;overflow:hidden;
+    }
+    .btn-signin:hover{background:var(--accent-dark);}
+    .btn-signin:disabled{cursor:progress;opacity:.85;}
+    .btn-signin .spin{
+      display:none;width:16px;height:16px;border-radius:50%;
+      border:2px solid rgba(255,255,255,0.4);border-top-color:#fff;
+      animation:spin .7s linear infinite;margin-right:8px;vertical-align:-3px;
+    }
+    .btn-signin.loading .spin{display:inline-block;}
+    .btn-signin.success{background:#15803D;}
+    @keyframes spin{to{transform:rotate(360deg);}}
 
-      .brand-name .verse{
-          font-size:30px;
-          font-weight:800;
-          letter-spacing:1px;
-          display:block;
-          background:linear-gradient(90deg,#4ade80,#22d3ee);
-          -webkit-background-clip:text;
-          background-clip:text;
-          color:transparent;
-      }
-      .brand-sub{
-          margin-top:4px;
-          font-size:11px;
-          letter-spacing:2.5px;
-          color:var(--text-2);
-          font-weight:600;
-      }
+    .oauth-btn{
+      height:48px;width:100%;border:1px solid var(--field-line);border-radius:10px;background:#fff;
+      font-size:15px;color:var(--ink);cursor:pointer;
+      display:flex;align-items:center;justify-content:center;gap:10px;
+    }
+    .oauth-btn:hover{border-color:#9AA4B2;}
+    .signup{margin:0;font-size:14px;text-align:center;}
+    .signup a{font-weight:600;}
 
-      .deco-lines{
-          display:flex;
-          flex-direction:column;
-          gap:6px;
-          align-items:flex-end;
-          margin-top:10px;
-      }
+    /* ---------- ส่วนท้าย ---------- */
+    footer{display:flex;flex-direction:column;align-items:center;gap:8px;}
+    .partner{
+      display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:center;
+      padding:10px 20px;border-radius:14px;background:rgba(255,255,255,0.94);border:1px solid var(--line);
+    }
+    .partner span{font-size:13px;color:var(--ink-2);}
+    .partner img{width:232px;height:auto;display:block;}
+    .copy{font-size:12px;color:#6B7280;background:rgba(253,252,252,0.85);padding:2px 10px;border-radius:999px;}
 
-      .deco-lines span{
-          height:2px;
-          border-radius:2px;
-          background:linear-gradient(90deg, transparent, #274257);
-      }
+    @media (max-width: 880px){
+      .page{padding:22px 18px 18px;}
+      .hello h1{font-size:28px;}
+      .card{padding:20px;}
+      .preview{height:190px;}
+      .plant-bg{height:300px;}
+    }
+    @media (max-width: 480px){
+      .brand-name{font-size:22px;}
+      .brand img{width:46px;height:46px;}
+      .partner img{width:180px;}
+    }
 
-      .deco-lines span:nth-child(1){width:120px;}
-      .deco-lines span:nth-child(2){width:80px;}
-      .deco-lines span:nth-child(3){width:50px;}
+    /* ---------- เข้า/ออกหน้า (fade ทำงานเสมอ ปิดเฉพาะการขยับเมื่อผู้ใช้ลดการเคลื่อนไหว) ---------- */
+    .hello,.cards,footer{opacity:0;animation:riseIn .6s cubic-bezier(.2,.8,.25,1) forwards;}
+    .hello{animation-delay:.05s;}
+    .cards{animation-delay:.15s;}
+    footer{animation-delay:.28s;}
+    @keyframes riseIn{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
+    @keyframes fadeOnly{from{opacity:0;}to{opacity:1;}}
+    @media (prefers-reduced-motion: reduce){ .hello,.cards,footer{animation-name:fadeOnly;} }
+    body.leaving .cards,body.leaving .hello{transition:opacity .35s ease,transform .35s ease;opacity:0;transform:translateY(-10px) scale(.99);}
 
-      .status-card{
-          position:absolute;
-          z-index:3;
-          top:220px;
-          left:40px;
-          width:198px;
-          background:rgba(6,13,21,0.85);
-          backdrop-filter:blur(6px);
-          border:1px solid #1c2f42;
-          border-radius:14px;
-          padding:16px 18px;
-      }
-
-      .status-card h4{
-          margin:0 0 10px 0;
-          font-size:11px;
-          letter-spacing:1.2px;
-          color:var(--text-1);
-          font-weight:700;
-      }
-
-      .status-live{
-          display:flex;align-items:center;gap:7px;
-          font-size:12px;
-          color:var(--accent-green);
-          font-weight:600;
-          padding-bottom:12px;
-          border-bottom:1px solid #16273a;
-          margin-bottom:10px;
-      }
-      .dot{
-          width:7px;height:7px;border-radius:50%;
-          background:var(--accent-green);
-          box-shadow:0 0 8px var(--accent-green);
-      }
-
-      .status-row{
-          display:flex;
-          align-items:center;
-          justify-content:space-between;
-          padding:6px 0;
-          font-size:12.5px;
-          color:var(--text-1);
-      }
-
-      .status-row .label{display:flex;align-items:center;gap:8px;}
-      .status-row .label svg{color:var(--text-2);}
-      .status-row .value{font-weight:700;color:var(--text-0);}
-      .status-row.alarm .value{color:var(--danger);}
-
-      .hero-footer{
-          position:absolute;
-          left:0;right:0;bottom:14px;
-          z-index:3;
-          padding:0 40px;
-          font-size:11.5px;
-          color:var(--text-2);
-      }
-
-      /* ---------- RIGHT: sign-in panel ---------- */
-      .auth{
-          background:linear-gradient(180deg, #0d1c2c 0%, #0a1520 100%);
-          border:1px solid #16283b;
-          border-radius:16px;
-          padding:56px 48px;
-          display:flex;
-          flex-direction:column;
-          justify-content:center;
-          box-shadow: inset 0 1px 0 rgba(255,255,255,0.03);
-      }
-
-      .auth h1{
-          font-family:"Sora",sans-serif;
-          font-size:32px;
-          font-weight:700;
-          margin:0 0 8px 0;
-      }
-      .auth p.sub{
-          margin:0 0 34px 0;
-          color:var(--text-1);
-          font-size:14.5px;
-      }
-
-      .field{
-          margin-bottom:20px;
-      }
-
-      .field label{
-          display:block;
-          font-size:13px;
-          font-weight:600;
-          color:var(--text-1);
-          margin-bottom:8px;
-      }
-
-      .field .input-wrap{
-          position:relative;
-          display:flex;
-          align-items:center;
-      }
-
-      .field .input-wrap svg.icon-left{
-          position:absolute;
-          left:16px;
-          color:var(--text-2);
-          pointer-events:none;
-      }
-
-      .field input{
-          width:100%;
-          background:var(--field-bg);
-          border:1px solid var(--field-border);
-          border-radius:10px;
-          padding:14px 16px 14px 46px;
-          color:var(--text-0);
-          font-size:14.5px;
-          font-family:inherit;
-          outline:none;
-          transition:border-color .15s ease, box-shadow .15s ease;
-      }
-
-      .field input::placeholder{color:#54677b;}
-      .field input:focus{
-          border-color:var(--accent-cyan);
-          box-shadow:0 0 0 3px rgba(34,211,238,0.12);
-      }
-
-      .field .toggle-eye{
-          position:absolute;
-          right:16px;
-          color:var(--text-2);
-          cursor:pointer;
-          background:none;
-          border:none;
-          padding:2px;
-          display:flex;
-      }
-
-      .field .toggle-eye:hover{color:var(--text-1);}
-
-      .auth-error{
-          background:rgba(239,68,68,0.12);
-          border:1px solid rgba(239,68,68,0.35);
-          color:#fca5a5;
-          border-radius:10px;
-          padding:10px 14px;
-          font-size:13px;
-          margin-bottom:16px;
-      }
-
-      .auth-success{
-          background:rgba(34,197,94,0.12);
-          border:1px solid rgba(34,197,94,0.35);
-          color:#86efac;
-          border-radius:10px;
-          padding:10px 14px;
-          font-size:13px;
-          margin-bottom:16px;
-      }
-
-      .row-between{
-          display:flex;
-          align-items:center;
-          justify-content:space-between;
-          margin:2px 0 26px 0;
-          font-size:13.5px;
-      }
-
-      .remember{
-          display:flex;
-          align-items:center;
-          gap:9px;
-          color:var(--text-1);
-          cursor:pointer;
-          user-select:none;
-      }
-
-      .remember input{
-          width:17px;height:17px;
-          accent-color:var(--accent-blue);
-          cursor:pointer;
-      }
-
-      a.link{
-          color:#4fa8ff;
-          text-decoration:none;
-          font-weight:500;
-      }
-
-      a.link:hover{text-decoration:underline;}
-
-      .btn-signin{
-          width:100%;
-          padding:15px;
-          border:none;
-          border-radius:10px;
-          font-family:inherit;
-          font-size:15.5px;
-          font-weight:700;
-          color:#04150b;
-          cursor:pointer;
-          background:linear-gradient(90deg,#3b82f6 0%, #22c55e 100%);
-          transition:filter .15s ease, transform .15s ease;
-      }
-
-      .btn-signin:hover{filter:brightness(1.08);}
-      .btn-signin:active{transform:translateY(1px);}
-
-      .divider{
-          display:flex;
-          align-items:center;
-          gap:14px;
-          margin:26px 0 20px 0;
-          color:var(--text-2);
-          font-size:12.5px;
-      }
-
-      .divider::before, .divider::after{
-          content:"";
-          flex:1;
-          height:1px;
-          background:#1c2c3f;
-      }
-
-      .oauth-row{
-          display:grid;
-          grid-template-columns:1fr 1fr;
-          gap:14px;
-          margin-bottom:26px;
-      }
-
-      .oauth-row-single{
-          grid-template-columns:1fr;
-      }
-
-      .oauth-btn{
-          display:flex;
-          align-items:center;
-          justify-content:center;
-          gap:10px;
-          padding:12px;
-          border-radius:10px;
-          border:1px solid var(--field-border);
-          background:var(--field-bg);
-          color:var(--text-0);
-          font-size:14px;
-          font-weight:600;
-          cursor:pointer;
-          font-family:inherit;
-          transition:border-color .15s ease, background .15s ease;
-      }
-
-      .oauth-btn:hover{border-color:#33475e;background:#122236;}
-
-      .signup{
-          text-align:center;
-          font-size:13.5px;
-          color:var(--text-1);
-      }
-
-      /* ---------- Bottom feature strip ---------- */
-      .features{
-          margin-top:20px;
-          display:grid;
-          grid-template-columns:repeat(4,1fr);
-          gap:16px;
-      }
-
-      .feature{
-          display:flex;
-          align-items:center;
-          gap:14px;
-          padding:18px 20px;
-          border:1px solid var(--panel-border);
-          border-radius:14px;
-          background:rgba(255,255,255,0.015);
-      }
-
-      .feature .fic{
-          width:42px;height:42px;
-          border-radius:10px;
-          display:flex;align-items:center;justify-content:center;
-          flex-shrink:0;
-      }
-
-      .feature .fic.blue{background:rgba(59,130,246,0.12);color:#5ea3ff;}
-      .feature .fic.cyan{background:rgba(34,211,238,0.12);color:#37e0ff;}
-      .feature .fic.green1{background:rgba(74,222,128,0.12);color:#4ade80;}
-      .feature .fic.green2{background:rgba(34,197,94,0.12);color:#22c55e;}
-
-      .feature h5{
-        margin:0 0 2px 0;
-        font-size:13.5px;
-        font-weight:700;
-        color:var(--text-0);
-      }
-
-      .feature p{
-          margin:0;
-          font-size:12px;
-          color:var(--text-2);
-      }
-
-      @media (max-width: 1000px){
-        .card-outer{grid-template-columns:1fr;}
-        .hero{min-height:420px;}
-        .status-card{display:none;}
-        .features{grid-template-columns:1fr 1fr;}
-        .auth{padding:40px 26px;}
-      }
-      @media (max-width: 560px){
-        .features{grid-template-columns:1fr;}
-        body{padding:14px;}
-      }
-
-      /* ---------- entrance + transition polish ----------
-         การ fade ต้องทำงานเสมอ ส่วนที่ปิดเมื่อผู้ใช้ตั้งค่า "ลดการเคลื่อนไหว" คือการขยับตำแหน่งเท่านั้น
-         (ถ้าเอา opacity ไปไว้ใน @media no-preference เอฟเฟกต์จะหายทั้งหมดบนเครื่องที่ปิดอนิเมชันไว้) */
-      .card-outer{ opacity:0; animation:riseIn .6s cubic-bezier(.2,.8,.25,1) .05s forwards; }
-      .features{ opacity:0; animation:riseIn .6s cubic-bezier(.2,.8,.25,1) .22s forwards; }
-      .brand-mark{ opacity:0; animation:popIn .5s cubic-bezier(.2,.8,.25,1) .15s forwards; }
-      @keyframes riseIn{ from{ opacity:0; transform:translateY(14px); } to{ opacity:1; transform:translateY(0); } }
-      @keyframes popIn{ from{ opacity:0; transform:scale(.85); } to{ opacity:1; transform:scale(1); } }
-      @media (prefers-reduced-motion: reduce){
-        .card-outer, .features, .brand-mark{ animation-name:fadeOnly; }
-      }
-      @keyframes fadeOnly{ from{ opacity:0; } to{ opacity:1; } }
-
-      body.leaving .card-outer, body.leaving .features{
-        transition:opacity .35s ease, transform .35s ease;
-        opacity:0; transform:translateY(-10px) scale(.99);
-      }
-
-      .field.shake{ animation:shakeX .38s ease; }
-      @keyframes shakeX{
-        10%,90%{transform:translateX(-1px);} 20%,80%{transform:translateX(2px);}
-        30%,50%,70%{transform:translateX(-4px);} 40%,60%{transform:translateX(4px);}
-      }
-
-      .btn-signin{ position:relative; overflow:hidden; }
-      .btn-signin .spin{
-        display:none; width:16px;height:16px;border-radius:50%;
-        border:2px solid rgba(4,21,11,0.35); border-top-color:#04150b;
-        animation:spin .7s linear infinite; margin-right:8px;
-      }
-      .btn-signin.loading .spin{ display:inline-block; vertical-align:-3px; }
-      .btn-signin.success{ background:linear-gradient(90deg,#22c55e,#4ade80); }
-      @keyframes spin{ to{ transform:rotate(360deg); } }
-    </style>
+    .field.shake{animation:shakeX .38s ease;}
+    @keyframes shakeX{
+      10%,90%{transform:translateX(-1px);} 20%,80%{transform:translateX(2px);}
+      30%,50%,70%{transform:translateX(-4px);} 40%,60%{transform:translateX(4px);}
+    }
+  </style>
   <link rel="stylesheet" href="ui-polish.css">
-  </head>
+  <style>
+    /* ui-polish ใส่เงาดำหนาๆ ตอน hover ซึ่งออกแบบมาสำหรับธีมมืด — บนพื้นขาวให้เบาลง */
+    .btn-signin:hover,.oauth-btn:hover{box-shadow:0 6px 16px rgba(20,26,34,0.12);filter:none;}
+  </style>
+</head>
 
 <body>
+  <div class="top-bar" aria-hidden="true"></div>
 
-    <div class="shell">
-      <div class="card-outer">
+  <!-- ภาพโรงงานลายเส้นด้านล่าง: ถังเทา = ของจริง, ถังเส้นแดง = ฝาแฝดดิจิทัล -->
+  <svg class="plant-bg" aria-hidden="true" viewBox="0 0 1440 460" preserveAspectRatio="xMidYMax slice">
+    <defs>
+      <linearGradient id="bgBody" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#C6D0DD"/><stop offset="0.38" stop-color="#F2F5F9"/><stop offset="1" stop-color="#BAC5D5"/></linearGradient>
+      <radialGradient id="bgDome" cx="0.36" cy="0.28" r="0.85"><stop offset="0" stop-color="#FAFBFD"/><stop offset="1" stop-color="#C2CCDA"/></radialGradient>
+      <linearGradient id="bgFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset="0.55" stop-color="#fff"/></linearGradient>
+      <mask id="bgMask"><rect width="1440" height="460" fill="url(#bgFade)"/></mask>
+      <pattern id="bgGrid" width="90" height="460" patternUnits="userSpaceOnUse"><path d="M0 460 L800 0 M0 0 L800 460" stroke="#E7DEDE" stroke-width="1" fill="none"/></pattern>
+    </defs>
+    <g mask="url(#bgMask)"><rect x="-720" width="2880" height="460" fill="url(#bgGrid)"/></g>
+    <path d="M150 392 L286 448 L420 448 L520 420 L720 420" stroke="#B6C2D2" stroke-width="13" fill="none" stroke-linejoin="round"/>
+    <path d="M150 392 L286 448 L420 448 L520 420 L720 420" stroke="#EBD9A6" stroke-width="7" fill="none" stroke-linejoin="round"/>
+    <path d="M720 420 L880 420 L968 448 L1110 448 L1240 372" stroke="#E8A59E" stroke-width="12" fill="none" stroke-linejoin="round" opacity="0.2"/>
+    <path d="M720 420 L880 420 L968 448 L1110 448 L1240 372" stroke="#D97A71" stroke-width="1.6" fill="none" stroke-linejoin="round"/>
+    <path d="M52 318 L52 160" stroke="#BAC5D5" stroke-width="10" fill="none"/>
+    <path d="M52 124 C62 137 67 145 67 151 A15 15 0 1 1 37 151 C37 145 42 137 52 124 Z" fill="#F6B879"/>
+    <!-- ถังจริง (ซ้าย) -->
+    <ellipse cx="206" cy="330" rx="102.8" ry="54.6" fill="#7F93AF" opacity="0.18"/>
+    <path d="M94.8 230 L94.8 322 A95.2 54.6 0 0 0 285.2 322 L285.2 230 Z" fill="url(#bgBody)" stroke="#A9B6C8" stroke-width="1.2"/>
+    <path d="M94.8 280.6 A95.2 54.6 0 0 0 285.2 280.6" fill="none" stroke="#A9B6C8" stroke-width="3"/>
+    <path d="M94.8 230 A95.2 62 0 0 1 285.2 230 A95.2 54.6 0 0 1 94.8 230 Z" fill="url(#bgDome)" stroke="#A9B6C8" stroke-width="1.2"/>
+    <path d="M-15.7 380 L-15.7 424 A53.7 30.8 0 0 0 91.7 424 L91.7 380 Z" fill="url(#bgBody)" stroke="#A9B6C8" stroke-width="1.2"/>
+    <path d="M-15.7 380 A53.7 36 0 0 1 91.7 380 A53.7 30.8 0 0 1 -15.7 380 Z" fill="url(#bgDome)" stroke="#A9B6C8" stroke-width="1.2"/>
+    <path d="M281.2 376 L281.2 418 A48.8 28 0 0 0 378.8 418 L378.8 376 Z" fill="url(#bgBody)" stroke="#A9B6C8" stroke-width="1.2"/>
+    <path d="M281.2 376 A48.8 40 0 0 1 378.8 376 A48.8 28 0 0 1 281.2 376 Z" fill="url(#bgDome)" stroke="#A9B6C8" stroke-width="1.2"/>
+    <!-- ถังฝาแฝดดิจิทัล (ขวา) -->
+    <g fill="#D5554B" fill-opacity="0.07" stroke="#E8A59E" stroke-width="1.6">
+      <path d="M1159.5 210 L1159.5 306 A102.5 58.8 0 0 0 1364.5 306 L1364.5 210 Z"/>
+      <path d="M1159.5 210 A102.5 66 0 0 1 1364.5 210 A102.5 58.8 0 0 1 1159.5 210 Z"/>
+      <path d="M1051.2 372 L1051.2 412 A48.8 28 0 0 0 1148.8 412 L1148.8 372 Z"/>
+      <path d="M1051.2 372 A48.8 40 0 0 1 1148.8 372 A48.8 28 0 0 1 1051.2 372 Z"/>
+      <path d="M1341.9 374 L1341.9 420 A56.1 32.2 0 0 0 1454.1 420 L1454.1 374 Z"/>
+      <path d="M1341.9 374 A56.1 34 0 0 1 1454.1 374 A56.1 32.2 0 0 1 1341.9 374 Z"/>
+    </g>
+    <g fill="none" stroke="#E8A59E" stroke-width="1.4" opacity="0.7">
+      <ellipse cx="1262" cy="306" rx="102.5" ry="58.8" stroke-dasharray="4 6"/>
+      <path d="M1159.5 262.8 A102.5 58.8 0 0 0 1364.5 262.8"/>
+      <path d="M1210.8 260.9 L1210.8 356.9 M1262 268.8 L1262 364.8 M1313.2 260.9 L1313.2 356.9"/>
+      <ellipse cx="1100" cy="412" rx="48.8" ry="28" stroke-dasharray="4 6"/>
+      <ellipse cx="1398" cy="420" rx="56.1" ry="32.2" stroke-dasharray="4 6"/>
+    </g>
+    <g fill="#E8A59E"><circle cx="1262" cy="321.6" r="4.5"/><circle cx="1100" cy="422" r="4.5"/><circle cx="1398" cy="431.5" r="4.5"/></g>
+    <!-- พิกเซลที่ค่อยๆ ประกอบเป็นข้อมูล ตามท่อจากของจริงไปฝาแฝด -->
+    <g>
+      <rect x="650" y="431" width="9.5" height="9.5" rx="1.5" fill="#F28C28" opacity="0.6"/>
+      <rect x="679" y="415" width="7.4" height="7.4" rx="1.5" fill="#E2402E" opacity="0.4"/>
+      <rect x="738" y="415" width="12" height="12" rx="1.5" fill="#D97A71" opacity="0.7"/>
+      <rect x="765" y="418" width="10" height="10" rx="1.5" fill="#F28C28" opacity="0.3"/>
+      <rect x="800" y="421" width="8.8" height="8.8" rx="1.5" fill="#E2402E" opacity="0.7"/>
+      <rect x="830" y="390" width="7.3" height="7.3" rx="1.5" fill="#F1C0BB" opacity="0.5"/>
+      <rect x="857" y="414" width="12.5" height="12.5" rx="1.5" fill="#E2402E" opacity="0.6"/>
+      <rect x="877" y="410" width="12.9" height="12.9" rx="1.5" fill="#D97A71" opacity="0.3"/>
+      <rect x="892" y="381" width="6.6" height="6.6" rx="1.5" fill="#D5554B" opacity="0.7"/>
+      <rect x="910" y="405" width="11.8" height="11.8" rx="1.5" fill="#E2402E" opacity="0.4"/>
+      <rect x="927" y="396" width="12.3" height="12.3" rx="1.5" fill="#E2402E" opacity="0.5"/>
+      <rect x="955" y="444" width="11.1" height="11.1" rx="1.5" fill="#F1C0BB" opacity="0.5"/>
+      <rect x="975" y="369" width="7.6" height="7.6" rx="1.5" fill="#E2402E" opacity="0.5"/>
+    </g>
+  </svg>
 
-        <!-- LEFT HERO -->
-        <div class="hero">
-          <img src="Background.png" alt="" class="hero-bg">
-          <div class="hero-overlay"></div>
+  <div class="page">
+    <header>
+      <div class="brand">
+        <img src="Logo.png" alt="">
+        <span class="brand-name">AEC <span>VERSE</span></span>
+      </div>
+      <div class="lang" role="group" aria-label="เลือกภาษา">
+        <button type="button" id="langTh" aria-pressed="true" onclick="setLang('th')">TH</button>
+        <button type="button" id="langEn" aria-pressed="false" onclick="setLang('en')">EN</button>
+      </div>
+    </header>
 
-          <div class="hero-top">
-            <div class="brand">
-              <img src="Logo.png" alt="AEC VERSE logo" class="brand-mark">
-              <div>
-                <span class="brand-name"><span class="aec">AEC</span><span class="verse">VERSE</span></span>
-                <span class="brand-sub">SMART BIOGAS DIGITAL TWIN</span>
-              </div>
-            </div>
-            <div class="deco-lines">
-              <span></span><span></span><span></span>
-            </div>
+    <main>
+      <div class="hello">
+        <p data-i18n="welcome">ยินดีต้อนรับ</p>
+        <h1 data-i18n="heading">เข้าสู่ AEC VERSE</h1>
+      </div>
+
+      <div class="cards">
+        <!-- ซ้าย: โมเดลตัวอย่าง -->
+        <section class="card" aria-labelledby="demoTitle">
+          <div class="preview">
+            <img src="Background.png" alt="">
+            <span class="tag" data-i18n="previewTag">ภาพตัวอย่างโรงงาน</span>
           </div>
+          <h2 id="demoTitle" data-i18n="demoTitle">รับชมโมเดลตัวอย่าง</h2>
+          <p class="demo-text" data-i18n="demoText">ดูโรงงานก๊าซชีวภาพในรูปแบบ 3D หมุนและสำรวจอุปกรณ์ก่อนเข้าใช้งานจริง</p>
+          <button type="button" class="btn-outline" id="demoBtn" onclick="startDemoTour()" data-i18n="demoButton">เริ่มทัวร์ตัวอย่าง</button>
+        </section>
 
-          <div class="status-card">
-            <h4>SYSTEM STATUS</h4>
-            <div class="status-live"><span class="dot"></span> ONLINE</div>
-            <div class="status-row">
-              <span class="label"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8"/></svg> TANKS</span>
-              <span class="value">12</span>
-            </div>
-            <div class="status-row">
-              <span class="label"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg> PUMPS</span>
-              <span class="value">18</span>
-            </div>
-            <div class="status-row">
-              <span class="label"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 0116 0M7 12a5 5 0 0110 0M12 12v6"/></svg> SENSORS</span>
-              <span class="value">256</span>
-            </div>
-            <div class="status-row alarm">
-              <span class="label"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 16H3L12 3z"/><path d="M12 10v4M12 17h.01"/></svg> ALARMS</span>
-              <span class="value">3</span>
-            </div>
-          </div>
+        <!-- ขวา: ฟอร์มเข้าสู่ระบบ -->
+        <form class="card" id="loginForm" aria-labelledby="staffTitle" novalidate>
+          <h2 id="staffTitle" data-i18n="staff">เจ้าหน้าที่เข้าสู่ระบบ</h2>
 
-          <div class="hero-footer">© 2025 AEC VERSE Co., Ltd. All rights reserved.</div>
-        </div>
+          <div id="loginInfo" class="auth-info" role="status" style="display:none;"></div>
 
-        <!-- RIGHT AUTH -->
-        <div class="auth">
-          <h1>Welcome Back</h1>
-          <p class="sub">Sign in to continue to AEC VERSE</p>
+          <label class="field"><span data-i18n="email">อีเมล</span>
+            <input id="email" type="email" autocomplete="username" data-i18n-ph="emailPh" placeholder="name@company.com">
+          </label>
 
-          <div class="field">
-            <label for="email">Email</label>
-            <div class="input-wrap">
-              <svg class="icon-left" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
-              <input id="email" type="email" placeholder="Enter your email">
-            </div>
-          </div>
-
-          <div class="field">
-            <label for="password">Password</label>
-            <div class="input-wrap">
-              <svg class="icon-left" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>
-              <input id="password" type="password" placeholder="Enter your password">
-              <button class="toggle-eye" type="button" onclick="togglePwd()" aria-label="Toggle password visibility">
-                <svg id="eyeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+          <label class="field"><span data-i18n="password">รหัสผ่าน</span>
+            <span class="pw-wrap">
+              <input id="password" type="password" autocomplete="current-password" data-i18n-ph="passwordPh" placeholder="กรอกรหัสผ่าน">
+              <button class="toggle-eye" type="button" id="eyeBtn" onclick="togglePwd()" aria-pressed="false" aria-label="แสดงรหัสผ่าน">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
               </button>
-            </div>
-          </div>
+            </span>
+          </label>
 
-          <div id="loginError" class="auth-error" style="display:none;"></div>
+          <div id="loginError" class="auth-error" role="alert" style="display:none;"></div>
 
           <div class="row-between">
-            <label class="remember"><input type="checkbox" checked> Remember me</label>
-            <a href="ForgotPassword.html" class="link">Forgot password?</a>
+            <label class="remember"><input type="checkbox" checked> <span data-i18n="remember">จดจำฉันไว้</span></label>
+            <a href="ForgotPassword.html" data-i18n="forgot">ลืมรหัสผ่าน?</a>
           </div>
 
-          <button class="btn-signin" id="signInBtn" onclick="handleSignIn()"><span class="spin"></span><span id="signInBtnLabel">Sign In</span></button>
+          <button type="submit" class="btn-signin" id="signInBtn"><span class="spin"></span><span id="signInBtnLabel" data-i18n="signIn">เข้าสู่ระบบ</span></button>
 
-          <div class="divider">or continue with</div>
+          <button type="button" class="oauth-btn" onclick="handleOAuth('google')">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.47c-.28 1.5-1.13 2.77-2.4 3.62v3h3.88c2.27-2.09 3.55-5.17 3.55-8.65z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.88-3c-1.08.72-2.45 1.15-4.05 1.15-3.11 0-5.75-2.1-6.69-4.93H1.3v3.1C3.26 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.31 14.32A7.2 7.2 0 014.9 12c0-.8.14-1.58.4-2.32V6.58H1.3A11.98 11.98 0 000 12c0 1.93.46 3.76 1.3 5.42l4.01-3.1z"/><path fill="#EA4335" d="M12 4.75c1.76 0 3.34.6 4.59 1.79l3.44-3.44C17.94 1.19 15.24 0 12 0 7.3 0 3.26 2.7 1.3 6.58l4.01 3.1C6.25 6.85 8.89 4.75 12 4.75z"/></svg>
+            <span data-i18n="google">เข้าสู่ระบบด้วย Google</span>
+          </button>
 
-          <div class="oauth-row oauth-row-single">
-            <button class="oauth-btn" onclick="handleOAuth('google')">
-              <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.47c-.28 1.5-1.13 2.77-2.4 3.62v3h3.88c2.27-2.09 3.55-5.17 3.55-8.65z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.88-3c-1.08.72-2.45 1.15-4.05 1.15-3.11 0-5.75-2.1-6.69-4.93H1.3v3.1C3.26 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.31 14.32A7.2 7.2 0 014.9 12c0-.8.14-1.58.4-2.32V6.58H1.3A11.98 11.98 0 000 12c0 1.93.46 3.76 1.3 5.42l4.01-3.1z"/><path fill="#EA4335" d="M12 4.75c1.76 0 3.34.6 4.59 1.79l3.44-3.44C17.94 1.19 15.24 0 12 0 7.3 0 3.26 2.7 1.3 6.58l4.01 3.1C6.25 6.85 8.89 4.75 12 4.75z"/></svg>
-              Google
-            </button>
-          </div>
-
-          <div class="signup">Don't have an account? <a href="Signup.html" class="link">Sign up</a></div>
-        </div>
-
+          <p class="signup"><span data-i18n="noAccount">ยังไม่มีบัญชี?</span> <a href="Signup.html" data-i18n="signUp">สมัครสมาชิก</a></p>
+        </form>
       </div>
+    </main>
 
-      <div class="features">
-        <div class="feature">
-          <div class="fic blue"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 3v6c0 5-3.5 8.5-8 9-4.5-.5-8-4-8-9V6l8-3z"/></svg></div>
-          <div><h5>Secure & Reliable</h5><p>Enterprise grade security</p></div>
-        </div>
-        <div class="feature">
-          <div class="fic cyan"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l5-5 4 4 8-8"/><path d="M15 8h5v5"/></svg></div>
-          <div><h5>Real-time Monitoring</h5><p>24/7 system monitoring</p></div>
-        </div>
-        <div class="feature">
-          <div class="fic green1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l9 5v10l-9 5-9-5V7l9-5z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg></div>
-          <div><h5>Digital Twin</h5><p>High fidelity simulation</p></div>
-        </div>
-        <div class="feature">
-          <div class="fic green2"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2C8 6 6 10 6 13a6 6 0 0012 0c0-3-2-7-6-11z"/></svg></div>
-          <div><h5>Sustainable Future</h5><p>Smart biogas solutions</p></div>
-        </div>
+    <footer>
+      <div class="partner">
+        <span data-i18n="partner">พัฒนาร่วมกับ</span>
+        <img src="AEC-partner.png" alt="AE&amp;C Accepted Engineering Consultant Company Limited">
       </div>
-    </div>
+      <div class="copy">© 2025 AEC VERSE</div>
+    </footer>
+  </div>
 
-    <script>
-    function togglePwd(){
-      const pwd = document.getElementById('password');
-      pwd.type = pwd.type === 'password' ? 'text' : 'password';
+  <script>
+  // ---------- ภาษา (จำไว้ในเครื่อง) ----------
+  const I18N = {
+    th: { welcome:'ยินดีต้อนรับ', heading:'เข้าสู่ AEC VERSE', previewTag:'ภาพตัวอย่างโรงงาน',
+          demoTitle:'รับชมโมเดลตัวอย่าง', demoText:'ดูโรงงานก๊าซชีวภาพในรูปแบบ 3D หมุนและสำรวจอุปกรณ์ก่อนเข้าใช้งานจริง', demoButton:'เริ่มทัวร์ตัวอย่าง',
+          staff:'เจ้าหน้าที่เข้าสู่ระบบ', email:'อีเมล', password:'รหัสผ่าน', emailPh:'name@company.com', passwordPh:'กรอกรหัสผ่าน',
+          remember:'จดจำฉันไว้', forgot:'ลืมรหัสผ่าน?', signIn:'เข้าสู่ระบบ', signingIn:'กำลังเข้าสู่ระบบ...', signedIn:'✓ สำเร็จ กำลังพาเข้าสู่ระบบ...',
+          google:'เข้าสู่ระบบด้วย Google', noAccount:'ยังไม่มีบัญชี?', signUp:'สมัครสมาชิก', partner:'พัฒนาร่วมกับ',
+          demoNeedLogin:'ทัวร์โรงงานต้องเข้าสู่ระบบก่อน — กรอกอีเมลและรหัสผ่านด้านล่าง แล้วระบบจะพาไปหน้าทัวร์ให้ทันที',
+          showPw:'แสดงรหัสผ่าน', hidePw:'ซ่อนรหัสผ่าน', title:'AEC VERSE — เข้าสู่ระบบ' },
+    en: { welcome:'Welcome', heading:'Sign in to AEC VERSE', previewTag:'Plant preview',
+          demoTitle:'Preview the demo model', demoText:'Explore the biogas plant in 3D, rotate it and look at the equipment before you start.', demoButton:'Start demo tour',
+          staff:'Staff sign in', email:'Email', password:'Password', emailPh:'name@company.com', passwordPh:'Enter your password',
+          remember:'Remember me', forgot:'Forgot password?', signIn:'Sign in', signingIn:'Signing in...', signedIn:'✓ Signed in, taking you there...',
+          google:'Sign in with Google', noAccount:'No account yet?', signUp:'Sign up', partner:'Developed with',
+          demoNeedLogin:'The plant tour needs an account. Sign in below and we will take you straight to the tour.',
+          showPw:'Show password', hidePw:'Hide password', title:'AEC VERSE — Sign in' }
+  };
+  let LANG = 'th';
+  try { if (localStorage.getItem('aec_lang') === 'en') LANG = 'en'; } catch (e) {}
+  const t = key => (I18N[LANG] && I18N[LANG][key]) || I18N.th[key] || key;
+
+  function setLang(lang){
+    LANG = lang === 'en' ? 'en' : 'th';
+    try { localStorage.setItem('aec_lang', LANG); } catch (e) {}
+    document.documentElement.lang = LANG;
+    document.title = t('title');
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+    document.getElementById('langTh').setAttribute('aria-pressed', String(LANG === 'th'));
+    document.getElementById('langEn').setAttribute('aria-pressed', String(LANG === 'en'));
+    syncEye();
+    const info = document.getElementById('loginInfo');
+    if (info.dataset.key) info.textContent = t(info.dataset.key);
+  }
+
+  function syncEye(){
+    const shown = document.getElementById('password').type === 'text';
+    const eye = document.getElementById('eyeBtn');
+    eye.setAttribute('aria-pressed', String(shown));
+    eye.setAttribute('aria-label', t(shown ? 'hidePw' : 'showPw'));
+  }
+  function togglePwd(){
+    const pwd = document.getElementById('password');
+    pwd.type = pwd.type === 'password' ? 'text' : 'password';
+    syncEye();
+  }
+
+  function showInfo(key){
+    const el = document.getElementById('loginInfo');
+    el.dataset.key = key;
+    el.textContent = t(key);
+    el.style.display = 'block';
+  }
+
+  function showError(msg){
+    const el = document.getElementById('loginError');
+    el.textContent = (typeof msg === 'string' && msg.trim() && msg.trim() !== '{}')
+      ? msg
+      : 'เกิดข้อผิดพลาดจากระบบ กรุณาลองใหม่อีกครั้ง (Supabase อาจกำลังมีปัญหาชั่วคราว)';
+    el.style.display = 'block';
+    // สั่นช่องกรอกเบาๆ เป็น feedback ทันทีว่าล็อกอินไม่ผ่าน
+    document.querySelectorAll('.field').forEach(f => {
+      f.classList.remove('shake');
+      void f.offsetWidth; // reflow กันแอนิเมชันไม่เล่นซ้ำถ้า error ติดกันสองครั้ง
+      f.classList.add('shake');
+    });
+  }
+
+  // ปลายทางหลังล็อกอิน: ?next= จาก URL (เช่นสแกน QR) หรือหน้าทัวร์ ถ้าผู้ใช้กด "เริ่มทัวร์ตัวอย่าง" ก่อน
+  let pendingNext = null;
+  function nextParamSuffix(){
+    const next = pendingNext || new URLSearchParams(location.search).get('next');
+    return next ? ('?next=' + encodeURIComponent(next)) : '';
+  }
+
+  // ทัวร์ยังต้องล็อกอิน (ยังไม่มีโหมดผู้เยี่ยมชมแบบไม่ล็อกอิน) — ล็อกอินอยู่แล้วก็ไปเลย
+  // ไม่งั้นจำไว้ว่าจะไปทัวร์ แล้วพาไปกรอกฟอร์ม
+  async function startDemoTour(){
+    const tourUrl = 'PublicVirtualTour.html';
+    try {
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (session) {
+        if (window.aecNavigate) window.aecNavigate(tourUrl); else window.location.href = tourUrl;
+        return;
+      }
+    } catch (e) { /* เช็กไม่ได้ก็ให้ล็อกอินก่อน */ }
+    pendingNext = tourUrl;
+    showInfo('demoNeedLogin');
+    const email = document.getElementById('email');
+    email.focus();
+    if (email.scrollIntoView) email.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+
+  async function handleSignIn(){
+    const email = document.getElementById('email').value.trim();
+    const pwd = document.getElementById('password').value.trim();
+    if (!email || !pwd) {
+      showError('กรุณากรอกอีเมลและรหัสผ่านก่อนเข้าสู่ระบบ');
+      return;
     }
 
-    function showError(msg){
-      const el = document.getElementById('loginError');
-      el.textContent = (typeof msg === 'string' && msg.trim() && msg.trim() !== '{}')
-        ? msg
-        : 'เกิดข้อผิดพลาดจากระบบ กรุณาลองใหม่อีกครั้ง (Supabase อาจกำลังมีปัญหาชั่วคราว)';
-      el.style.display = 'block';
-      // สั่นช่องกรอกเบาๆ เป็น feedback ทันทีว่าล็อกอินไม่ผ่าน — เห็นชัดกว่าแค่ข้อความสีแดงลอยขึ้น
-      document.querySelectorAll('.field').forEach(f => {
-        f.classList.remove('shake');
-        void f.offsetWidth; // reflow กันแอนิเมชันไม่เล่นซ้ำถ้า error ติดกันสองครั้ง
-        f.classList.add('shake');
-      });
-    }
+    const btn = document.getElementById('signInBtn');
+    const label = document.getElementById('signInBtnLabel');
+    btn.disabled = true;
+    btn.classList.add('loading');
+    label.textContent = t('signingIn');
 
-    async function handleSignIn(){
-      const email = document.getElementById('email').value.trim();
-      const pwd = document.getElementById('password').value.trim();
-      if (!email || !pwd) {
-        showError('กรุณากรอกอีเมลและรหัสผ่านก่อนเข้าสู่ระบบ');
+    try {
+      const { error } = await supabaseClient.auth.signInWithPassword({ email, password: pwd });
+
+      if (error) {
+        const msg = error.message || '';
+        showError(msg === 'Invalid login credentials' ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' : msg);
+        btn.disabled = false;
+        btn.classList.remove('loading');
+        label.textContent = t('signIn');
         return;
       }
 
-      const btn = document.getElementById('signInBtn');
-      const label = document.getElementById('signInBtnLabel');
-      btn.disabled = true;
-      btn.classList.add('loading');
-      label.textContent = 'กำลังเข้าสู่ระบบ...';
-
-      try {
-        const { error } = await supabaseClient.auth.signInWithPassword({ email, password: pwd });
-
-        if (error) {
-          const msg = error.message || '';
-          showError(msg === 'Invalid login credentials' ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' : msg);
-          btn.disabled = false;
-          btn.classList.remove('loading');
-          label.textContent = 'Sign In';
-          return;
-        }
-
-        // เข้าสู่ระบบสำเร็จ — โชว์สถานะสำเร็จสั้นๆ แล้วค่อย fade ออกก่อนเปลี่ยนหน้า
-        // แทนที่จะตัดฉากทันที ให้ความรู้สึกต่อเนื่อง ไม่เหมือนหน้าเว็บกระตุก
-        btn.classList.remove('loading');
-        btn.classList.add('success');
-        label.textContent = '✓ สำเร็จ กำลังพาเข้าสู่ระบบ...';
-        document.body.classList.add('leaving');
-        const nextUrl = 'RoleRedirect.html' + nextParamSuffix();
-        // ใช้ม่านเปลี่ยนหน้าชุดเดียวกับทั้งเว็บ (page-transitions.js) ให้ต่อเนื่องเป็นชุดเดียวกัน
-        setTimeout(() => {
-          if (window.aecNavigate) window.aecNavigate(nextUrl);
-          else window.location.href = nextUrl;
-        }, 320);
-      } catch (err) {
-        showError(err && err.message);
-        btn.disabled = false;
-        btn.classList.remove('loading');
-        label.textContent = 'Sign In';
-      }
+      // สำเร็จ — โชว์สถานะสั้นๆ แล้วค่อย fade ออกก่อนเปลี่ยนหน้า
+      btn.classList.remove('loading');
+      btn.classList.add('success');
+      label.textContent = t('signedIn');
+      document.body.classList.add('leaving');
+      const nextUrl = 'RoleRedirect.html' + nextParamSuffix();
+      setTimeout(() => {
+        if (window.aecNavigate) window.aecNavigate(nextUrl);
+        else window.location.href = nextUrl;
+      }, 320);
+    } catch (err) {
+      showError(err && err.message);
+      btn.disabled = false;
+      btn.classList.remove('loading');
+      label.textContent = t('signIn');
     }
+  }
 
-    // ส่งต่อ ?next= (หน้าที่ผู้ใช้ตั้งใจจะไปก่อนโดนเด้งมา login เช่นจาก QR code) ไปให้
-    // RoleRedirect.html หลัง login สำเร็จ — ไม่งั้นสแกน QR แล้วต้องเข้าไปหาเองใหม่
-    function nextParamSuffix(){
-      const next = new URLSearchParams(location.search).get('next');
-      return next ? ('?next=' + encodeURIComponent(next)) : '';
+  async function handleOAuth(provider){
+    try {
+      const { error } = await supabaseClient.auth.signInWithOAuth({
+        provider,
+        options: { redirectTo: window.location.origin + '/RoleRedirect.html' + nextParamSuffix() }
+      });
+      if (error) showError(error.message);
+    } catch (err) {
+      showError(err && err.message);
     }
+  }
 
-    async function handleOAuth(provider){
-      try {
-        const { error } = await supabaseClient.auth.signInWithOAuth({
-          provider,
-          options: { redirectTo: window.location.origin + '/RoleRedirect.html' + nextParamSuffix() }
-        });
-        if (error) showError(error.message);
-      } catch (err) {
-        showError(err && err.message);
-      }
-    }
-    </script>
+  // ฟอร์มจริง -> กด Enter ในช่องไหนก็เข้าสู่ระบบได้ (หน้าเดิมต้องกดปุ่มอย่างเดียว)
+  document.getElementById('loginForm').addEventListener('submit', e => {
+    e.preventDefault();
+    if (!document.getElementById('signInBtn').disabled) handleSignIn();
+  });
 
-    </body>
-    </html>
+  setLang(LANG);
+  </script>
+</body>
+</html>
