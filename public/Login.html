@@ -489,6 +489,11 @@
     document.getElementById('previewLoading').hidden = true;
     document.getElementById('playBtn').focus();
   }
+  // เปิดหน้าแล้วเล่นเองเลย — รอให้ฟอร์มขึ้นก่อน (หลัง load) และเว้นไว้ถ้าผู้ใช้เปิดโหมดประหยัดเน็ต
+  window.addEventListener('load', () => {
+    const saveData = navigator.connection && navigator.connection.saveData;
+    if (!saveData) setTimeout(playPreview, 300);
+  });
 
   // ปลายทางหลังล็อกอิน: ?next= จาก URL (เช่นสแกน QR) หรือหน้าทัวร์ ถ้าผู้ใช้กด "เริ่มทัวร์ตัวอย่าง" ก่อน
   let pendingNext = null;
