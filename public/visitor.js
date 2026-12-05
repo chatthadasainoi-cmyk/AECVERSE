@@ -328,7 +328,8 @@
       if (!d || !d.head || !worldOn()) return;
       if (d.location.pathname.split('/').pop() === 'Login.html') { window.location.href = 'Login.html?next=Visitor.html'; return; }
       const s = d.createElement('style');
-      s.textContent = '#alert-banner,#emergency-banner{display:none !important;}';
+      // แถบแจ้งเหตุย้ายมาไว้ใต้หัวเว็บ + ปุ่มมุมกล้องในโลกซ้ำกับแถบหัวโลกของหน้านี้
+      s.textContent = '#alert-banner,#emergency-banner,#view-dock{display:none !important;}';
       d.head.appendChild(s);
     } catch (e) {}
   }

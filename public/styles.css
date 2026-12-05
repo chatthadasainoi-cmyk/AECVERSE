@@ -1222,3 +1222,9 @@ h3, h4 { margin: 0 0 10px 0; font-size: 13px; font-weight: 700; color: var(--tex
     font-family: inherit; font-size: 11.5px; font-weight: 700; color: #fff;
     background: #2563eb; border: none;
 }
+
+/* แถบปุ่มลัดล่างจอ: เหลือแค่แชทกับไมค์ (ไม่มีทางกดอื่นบนจอ)
+   ที่เหลือเป็นแค่ป้ายบอกปุ่มคีย์บอร์ด หรือซ้ำกับปุ่มในแผงซ้าย/แถบบนของหน้า — ปุ่มคีย์บอร์ดยังใช้ได้ตามเดิม
+   ซ่อนด้วย CSS ไม่ลบ element เพราะสคริปต์ยังอ้าง id พวกนี้อยู่ */
+#keybind-hud > .key-btn-item:not(#hud-voice):not(#hud-chat) { display: none !important; }
+#keybind-hud { padding: 6px 18px; }

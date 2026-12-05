@@ -67,6 +67,8 @@
     'body.aec-console-page #right-col{display:none !important;}',
     // แถบแจ้งเหตุย้ายไปอยู่ใต้หัวเว็บของ Console ที่เดียว (ตัวในโลกยังทำงาน แค่ไม่แสดง)
     '#alert-banner,#emergency-banner{display:none !important;}',
+    // ปุ่มมุมกล้องในโลกซ้ำกับปุ่ม 3D/มุมบน/มุมคน บนแถบหัวโลกของหน้านี้ — ใช้ของแถบหัวอย่างเดียว
+    '#view-dock{display:none !important;}',
   ].join('\n');
 
   function worldLoaded() { return worldFrame.getAttribute('src') !== 'about:blank'; }

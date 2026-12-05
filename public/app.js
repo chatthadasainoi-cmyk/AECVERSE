@@ -6081,8 +6081,6 @@ function hudSetPlantAlerts(alerts) {
             if (last === undefined || now - last > HUD_CRIT_COOLDOWN_MS) hudToast('🔴 ' + key, { kind: 'alarm' });
             critSeen.set(key, now);
         }
-        if (level === 1 && lastRiskLevel === 0) hudToast('🟠 ความเสี่ยงโรงงานเพิ่มเป็น "เฝ้าระวัง"', { kind: 'warn' });
-        if (level === 0 && lastRiskLevel > 0) hudToast('🟢 ความเสี่ยงโรงงานกลับสู่ปกติ', { kind: 'success' });
     } else {
         for (let i = 0; i < alerts.length; i++) if (alerts[i].level === 'critical') critSeen.set(alertKey(alerts[i].tag), now);
     }
@@ -6212,7 +6210,8 @@ function hudBuild() {
     const obar = hudMk('div', 'gf-bar'); hudObjBar = hudMk('i'); obar.appendChild(hudObjBar);
     hudObjEl.appendChild(hudObjTitle); hudObjEl.appendChild(hudObjDetail); hudObjEl.appendChild(obar);
 
-    hudStack.appendChild(hudRiskEl); hudStack.appendChild(hudObjEl);
+    // มาตรความเสี่ยงโรงงานไม่แสดงแล้ว (ผู้ใช้ขอตัดออก — ซ้ำกับการ์ดสถานะโรงงาน/แถบแจ้งเหตุ) ตัวแปรยังอัปเดตได้ไม่พัง
+    hudStack.appendChild(hudObjEl);
     hudToastBox = hudMk('div', 'gf-hud' + low); hudToastBox.id = 'gf-toasts';
     hudToastBox.setAttribute('aria-live', 'polite');
     canvasContainer.appendChild(hudStack);
