@@ -15,281 +15,16 @@
     logic การล็อกอินเหมือนหน้าเดิมทุกอย่าง — เปลี่ยนแค่หน้าตา + เพิ่มกด Enter เพื่อเข้าสู่ระบบ + สลับภาษา TH/EN
     หน้าเดิมยังเปิดได้ที่ Login-classic.html (ไว้เทียบ/ถอยกลับ)
   -->
-  <style>
-    :root{
-      --accent:#C4140C;
-      --accent-dark:#9E100A;
-      --ink:#1B1F24;
-      --ink-2:#4B5460;
-      --line:#DDE1E6;
-      --field-line:#C9CFD6;
-      --radius:18px;
-    }
-    *{box-sizing:border-box;}
-    html,body{margin:0;padding:0;}
-    body{
-      min-height:100vh;
-      background:linear-gradient(180deg,#FDFCFC 0%,#F3EDED 100%);
-      color:var(--ink);
-      font-family:"IBM Plex Sans Thai",system-ui,sans-serif;
-      position:relative;
-      overflow-x:hidden;
-    }
-    a{color:var(--accent-dark);}
-    a:hover{color:#6E0B07;}
-    button,input{font-family:inherit;}
-    :focus-visible{outline:3px solid rgba(196,20,12,0.35);outline-offset:2px;}
-
-    .top-bar{position:fixed;left:0;right:0;top:0;height:6px;background:var(--accent);z-index:5;}
-    .plant-bg{position:fixed;left:0;bottom:0;width:100%;height:460px;z-index:0;pointer-events:none;}
-
-    .page{
-      position:relative;z-index:1;
-      min-height:100vh;
-      display:flex;flex-direction:column;gap:24px;
-      padding:28px 48px 24px;
-    }
-
-    /* ---------- ส่วนหัว ---------- */
-    header{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;}
-    .brand{display:flex;align-items:center;gap:14px;}
-    .brand img{width:60px;height:60px;object-fit:contain;}
-    .brand-name{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:28px;letter-spacing:.5px;}
-    .brand-name span{color:var(--accent);}
-    .lang{display:flex;gap:2px;padding:3px;border:1px solid var(--field-line);border-radius:999px;background:#fff;}
-    .lang button{
-      height:36px;min-width:48px;border:0;border-radius:999px;background:transparent;color:var(--ink);
-      font-size:13px;font-weight:700;cursor:pointer;transition:background-color .16s ease,color .16s ease;
-    }
-    .lang button[aria-pressed="true"]{background:var(--accent);color:#fff;}
-
-    /* ---------- กลางหน้า ---------- */
-    main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;}
-    .hello{text-align:center;}
-    .hello p{margin:0;font-size:18px;color:var(--ink-2);}
-    .hello h1{margin:0;font-size:36px;line-height:1.35;}
-
-    .cards{width:100%;max-width:960px;display:flex;flex-wrap:wrap;gap:24px;align-items:stretch;}
-    .card{
-      flex:1 1 400px;min-width:0;
-      background:#fff;border:1px solid var(--line);border-radius:var(--radius);
-      padding:26px;display:flex;flex-direction:column;gap:14px;
-      box-shadow:0 14px 40px rgba(20,26,34,0.08);
-    }
-    .card h2{margin:0;font-size:20px;}
-
-    /* ภาพตัวอย่างโรงงาน — ยังไม่มีไฟล์วิดีโอ ใช้ภาพนิ่งเลื่อนช้าๆ แทน (ไม่โหลดโลก 3D จริงในหน้า Login) */
-    .preview{position:relative;height:256px;border-radius:12px;overflow:hidden;background:#0F1A2A;}
-    .preview img{
-      position:absolute;inset:-6%;width:112%;height:112%;object-fit:cover;
-      animation:slowPan 18s ease-in-out infinite alternate;
-    }
-    .preview::after{
-      content:"";position:absolute;inset:0;
-      background:linear-gradient(180deg,rgba(15,26,42,0) 55%,rgba(15,26,42,0.55) 100%);
-    }
-    .preview .tag{
-      position:absolute;left:12px;bottom:10px;z-index:1;
-      font-size:12px;font-weight:600;color:#fff;
-      background:rgba(0,0,0,0.35);padding:4px 10px;border-radius:999px;
-    }
-    /* กด ▶ แล้วโหลดโลก 3D จริง (โหมดตัวอย่าง: กล้องวนรอบโรงงาน ไม่มี UI) — ไม่โหลดเองตอนเปิดหน้า
-       เพราะโมเดลโรงงานใหญ่มาก จะทำให้หน้า Login ช้าและกินเครื่องโดยที่ผู้ใช้ยังไม่ได้ขอดู */
-    .preview iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;background:#0F1A2A;}
-    .preview .play{
-      position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;
-      width:64px;height:64px;border-radius:50%;border:0;cursor:pointer;
-      background:rgba(255,255,255,0.94);color:var(--ink);
-      display:flex;align-items:center;justify-content:center;
-      box-shadow:0 8px 24px rgba(0,0,0,0.25);transition:transform .15s ease;
-    }
-    .preview .play:hover{transform:translate(-50%,-50%) scale(1.06);}
-    .preview .stop{
-      position:absolute;right:10px;top:10px;z-index:2;height:32px;padding:0 12px;border-radius:999px;border:0;
-      background:rgba(0,0,0,0.45);color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;
-    }
-    .preview .stop:hover{background:rgba(0,0,0,0.6);}
-    .preview .tag{z-index:2;}
-    .preview-loading{
-      position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;gap:10px;
-      color:#fff;font-size:13px;background:rgba(15,26,42,0.55);
-    }
-    .preview-loading[hidden],.preview .play[hidden],.preview .stop[hidden]{display:none;}
-    .preview .spin{
-      width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,0.35);border-top-color:#fff;
-      animation:spin .7s linear infinite;
-    }
-    .preview.live::after{display:none;}
-    @keyframes slowPan{from{transform:translate(-2%,-1%) scale(1);}to{transform:translate(2%,1%) scale(1.05);}}
-    @media (prefers-reduced-motion: reduce){ .preview img{animation:none;} }
-    .demo-text{margin:0;font-size:14px;line-height:1.7;color:var(--ink-2);}
-
-    .btn-outline{
-      margin-top:auto;height:48px;width:100%;
-      border:1.5px solid var(--accent);border-radius:10px;background:#fff;color:var(--accent);
-      font-size:15px;font-weight:600;cursor:pointer;
-      transition:background-color .16s ease,transform .14s ease;
-    }
-    .btn-outline:hover{background:#FDF1F0;}
-
-    /* ---------- ฟอร์ม ---------- */
-    .field{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:500;}
-    .field input{
-      height:46px;width:100%;
-      border:1px solid var(--field-line);border-radius:10px;background:#fff;
-      padding:0 14px;font-size:15px;color:var(--ink);outline:none;
-    }
-    .field input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(196,20,12,0.12);}
-    .pw-wrap{position:relative;display:block;}
-    .pw-wrap input{padding-right:52px;}
-    .toggle-eye{
-      position:absolute;right:4px;top:2px;width:42px;height:42px;
-      border:0;background:transparent;cursor:pointer;color:var(--ink-2);
-      display:flex;align-items:center;justify-content:center;border-radius:8px;
-    }
-    .toggle-eye:hover{color:var(--ink);}
-
-    .row-between{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;flex-wrap:wrap;}
-    .remember{display:flex;align-items:center;gap:8px;min-height:28px;cursor:pointer;user-select:none;}
-    .remember input{width:18px;height:18px;margin:0;accent-color:var(--accent);cursor:pointer;}
-
-    .auth-error,.auth-info{border-radius:10px;padding:10px 14px;font-size:13.5px;line-height:1.6;}
-    .auth-error{background:#FDECEA;border:1px solid #F1B8B2;color:#8A1C12;}
-    .auth-info{background:#F3F6FA;border:1px solid #CBD5E1;color:#334155;}
-
-    .btn-signin{
-      height:48px;width:100%;border:0;border-radius:10px;
-      background:var(--accent);color:#fff;font-size:15px;font-weight:600;cursor:pointer;
-      position:relative;overflow:hidden;
-    }
-    .btn-signin:hover{background:var(--accent-dark);}
-    .btn-signin:disabled{cursor:progress;opacity:.85;}
-    .btn-signin .spin{
-      display:none;width:16px;height:16px;border-radius:50%;
-      border:2px solid rgba(255,255,255,0.4);border-top-color:#fff;
-      animation:spin .7s linear infinite;margin-right:8px;vertical-align:-3px;
-    }
-    .btn-signin.loading .spin{display:inline-block;}
-    .btn-signin.success{background:#15803D;}
-    @keyframes spin{to{transform:rotate(360deg);}}
-
-    .oauth-btn{
-      height:48px;width:100%;border:1px solid var(--field-line);border-radius:10px;background:#fff;
-      font-size:15px;color:var(--ink);cursor:pointer;
-      display:flex;align-items:center;justify-content:center;gap:10px;
-    }
-    .oauth-btn:hover{border-color:#9AA4B2;}
-    .signup{margin:0;font-size:14px;text-align:center;}
-    .signup a{font-weight:600;}
-
-    /* ---------- ส่วนท้าย ---------- */
-    footer{display:flex;flex-direction:column;align-items:center;gap:8px;}
-    .partner{
-      display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:center;
-      padding:10px 20px;border-radius:14px;background:rgba(255,255,255,0.94);border:1px solid var(--line);
-    }
-    .partner span{font-size:13px;color:var(--ink-2);}
-    .partner img{width:232px;height:auto;display:block;}
-    .copy{font-size:12px;color:#6B7280;background:rgba(253,252,252,0.85);padding:2px 10px;border-radius:999px;}
-
-    @media (max-width: 880px){
-      .page{padding:22px 18px 18px;}
-      .hello h1{font-size:28px;}
-      .card{padding:20px;}
-      .preview{height:190px;}
-      .plant-bg{height:300px;}
-    }
-    @media (max-width: 480px){
-      .brand-name{font-size:22px;}
-      .brand img{width:46px;height:46px;}
-      .partner img{width:180px;}
-    }
-
-    /* ---------- เข้า/ออกหน้า (fade ทำงานเสมอ ปิดเฉพาะการขยับเมื่อผู้ใช้ลดการเคลื่อนไหว) ---------- */
-    .hello,.cards,footer{opacity:0;animation:riseIn .6s cubic-bezier(.2,.8,.25,1) forwards;}
-    .hello{animation-delay:.05s;}
-    .cards{animation-delay:.15s;}
-    footer{animation-delay:.28s;}
-    @keyframes riseIn{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
-    @keyframes fadeOnly{from{opacity:0;}to{opacity:1;}}
-    @media (prefers-reduced-motion: reduce){ .hello,.cards,footer{animation-name:fadeOnly;} }
-    body.leaving .cards,body.leaving .hello{transition:opacity .35s ease,transform .35s ease;opacity:0;transform:translateY(-10px) scale(.99);}
-
-    .field.shake{animation:shakeX .38s ease;}
-    @keyframes shakeX{
-      10%,90%{transform:translateX(-1px);} 20%,80%{transform:translateX(2px);}
-      30%,50%,70%{transform:translateX(-4px);} 40%,60%{transform:translateX(4px);}
-    }
-  </style>
   <link rel="stylesheet" href="ui-polish.css">
-  <style>
-    /* ui-polish ใส่เงาดำหนาๆ ตอน hover ซึ่งออกแบบมาสำหรับธีมมืด — บนพื้นขาวให้เบาลง */
-    .btn-signin:hover,.oauth-btn:hover{box-shadow:0 6px 16px rgba(20,26,34,0.12);filter:none;}
-  </style>
+  <link rel="stylesheet" href="auth.css">
+  <script src="shell-theme.js"></script>
 </head>
 
 <body>
   <div class="top-bar" aria-hidden="true"></div>
 
   <!-- ภาพโรงงานลายเส้นด้านล่าง: ถังเทา = ของจริง, ถังเส้นแดง = ฝาแฝดดิจิทัล -->
-  <svg class="plant-bg" aria-hidden="true" viewBox="0 0 1440 460" preserveAspectRatio="xMidYMax slice">
-    <defs>
-      <linearGradient id="bgBody" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#C6D0DD"/><stop offset="0.38" stop-color="#F2F5F9"/><stop offset="1" stop-color="#BAC5D5"/></linearGradient>
-      <radialGradient id="bgDome" cx="0.36" cy="0.28" r="0.85"><stop offset="0" stop-color="#FAFBFD"/><stop offset="1" stop-color="#C2CCDA"/></radialGradient>
-      <linearGradient id="bgFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset="0.55" stop-color="#fff"/></linearGradient>
-      <mask id="bgMask"><rect width="1440" height="460" fill="url(#bgFade)"/></mask>
-      <pattern id="bgGrid" width="90" height="460" patternUnits="userSpaceOnUse"><path d="M0 460 L800 0 M0 0 L800 460" stroke="#E7DEDE" stroke-width="1" fill="none"/></pattern>
-    </defs>
-    <g mask="url(#bgMask)"><rect x="-720" width="2880" height="460" fill="url(#bgGrid)"/></g>
-    <path d="M150 392 L286 448 L420 448 L520 420 L720 420" stroke="#B6C2D2" stroke-width="13" fill="none" stroke-linejoin="round"/>
-    <path d="M150 392 L286 448 L420 448 L520 420 L720 420" stroke="#EBD9A6" stroke-width="7" fill="none" stroke-linejoin="round"/>
-    <path d="M720 420 L880 420 L968 448 L1110 448 L1240 372" stroke="#E8A59E" stroke-width="12" fill="none" stroke-linejoin="round" opacity="0.2"/>
-    <path d="M720 420 L880 420 L968 448 L1110 448 L1240 372" stroke="#D97A71" stroke-width="1.6" fill="none" stroke-linejoin="round"/>
-    <path d="M52 318 L52 160" stroke="#BAC5D5" stroke-width="10" fill="none"/>
-    <path d="M52 124 C62 137 67 145 67 151 A15 15 0 1 1 37 151 C37 145 42 137 52 124 Z" fill="#F6B879"/>
-    <!-- ถังจริง (ซ้าย) -->
-    <ellipse cx="206" cy="330" rx="102.8" ry="54.6" fill="#7F93AF" opacity="0.18"/>
-    <path d="M94.8 230 L94.8 322 A95.2 54.6 0 0 0 285.2 322 L285.2 230 Z" fill="url(#bgBody)" stroke="#A9B6C8" stroke-width="1.2"/>
-    <path d="M94.8 280.6 A95.2 54.6 0 0 0 285.2 280.6" fill="none" stroke="#A9B6C8" stroke-width="3"/>
-    <path d="M94.8 230 A95.2 62 0 0 1 285.2 230 A95.2 54.6 0 0 1 94.8 230 Z" fill="url(#bgDome)" stroke="#A9B6C8" stroke-width="1.2"/>
-    <path d="M-15.7 380 L-15.7 424 A53.7 30.8 0 0 0 91.7 424 L91.7 380 Z" fill="url(#bgBody)" stroke="#A9B6C8" stroke-width="1.2"/>
-    <path d="M-15.7 380 A53.7 36 0 0 1 91.7 380 A53.7 30.8 0 0 1 -15.7 380 Z" fill="url(#bgDome)" stroke="#A9B6C8" stroke-width="1.2"/>
-    <path d="M281.2 376 L281.2 418 A48.8 28 0 0 0 378.8 418 L378.8 376 Z" fill="url(#bgBody)" stroke="#A9B6C8" stroke-width="1.2"/>
-    <path d="M281.2 376 A48.8 40 0 0 1 378.8 376 A48.8 28 0 0 1 281.2 376 Z" fill="url(#bgDome)" stroke="#A9B6C8" stroke-width="1.2"/>
-    <!-- ถังฝาแฝดดิจิทัล (ขวา) -->
-    <g fill="#D5554B" fill-opacity="0.07" stroke="#E8A59E" stroke-width="1.6">
-      <path d="M1159.5 210 L1159.5 306 A102.5 58.8 0 0 0 1364.5 306 L1364.5 210 Z"/>
-      <path d="M1159.5 210 A102.5 66 0 0 1 1364.5 210 A102.5 58.8 0 0 1 1159.5 210 Z"/>
-      <path d="M1051.2 372 L1051.2 412 A48.8 28 0 0 0 1148.8 412 L1148.8 372 Z"/>
-      <path d="M1051.2 372 A48.8 40 0 0 1 1148.8 372 A48.8 28 0 0 1 1051.2 372 Z"/>
-      <path d="M1341.9 374 L1341.9 420 A56.1 32.2 0 0 0 1454.1 420 L1454.1 374 Z"/>
-      <path d="M1341.9 374 A56.1 34 0 0 1 1454.1 374 A56.1 32.2 0 0 1 1341.9 374 Z"/>
-    </g>
-    <g fill="none" stroke="#E8A59E" stroke-width="1.4" opacity="0.7">
-      <ellipse cx="1262" cy="306" rx="102.5" ry="58.8" stroke-dasharray="4 6"/>
-      <path d="M1159.5 262.8 A102.5 58.8 0 0 0 1364.5 262.8"/>
-      <path d="M1210.8 260.9 L1210.8 356.9 M1262 268.8 L1262 364.8 M1313.2 260.9 L1313.2 356.9"/>
-      <ellipse cx="1100" cy="412" rx="48.8" ry="28" stroke-dasharray="4 6"/>
-      <ellipse cx="1398" cy="420" rx="56.1" ry="32.2" stroke-dasharray="4 6"/>
-    </g>
-    <g fill="#E8A59E"><circle cx="1262" cy="321.6" r="4.5"/><circle cx="1100" cy="422" r="4.5"/><circle cx="1398" cy="431.5" r="4.5"/></g>
-    <!-- พิกเซลที่ค่อยๆ ประกอบเป็นข้อมูล ตามท่อจากของจริงไปฝาแฝด -->
-    <g>
-      <rect x="650" y="431" width="9.5" height="9.5" rx="1.5" fill="#F28C28" opacity="0.6"/>
-      <rect x="679" y="415" width="7.4" height="7.4" rx="1.5" fill="#E2402E" opacity="0.4"/>
-      <rect x="738" y="415" width="12" height="12" rx="1.5" fill="#D97A71" opacity="0.7"/>
-      <rect x="765" y="418" width="10" height="10" rx="1.5" fill="#F28C28" opacity="0.3"/>
-      <rect x="800" y="421" width="8.8" height="8.8" rx="1.5" fill="#E2402E" opacity="0.7"/>
-      <rect x="830" y="390" width="7.3" height="7.3" rx="1.5" fill="#F1C0BB" opacity="0.5"/>
-      <rect x="857" y="414" width="12.5" height="12.5" rx="1.5" fill="#E2402E" opacity="0.6"/>
-      <rect x="877" y="410" width="12.9" height="12.9" rx="1.5" fill="#D97A71" opacity="0.3"/>
-      <rect x="892" y="381" width="6.6" height="6.6" rx="1.5" fill="#D5554B" opacity="0.7"/>
-      <rect x="910" y="405" width="11.8" height="11.8" rx="1.5" fill="#E2402E" opacity="0.4"/>
-      <rect x="927" y="396" width="12.3" height="12.3" rx="1.5" fill="#E2402E" opacity="0.5"/>
-      <rect x="955" y="444" width="11.1" height="11.1" rx="1.5" fill="#F1C0BB" opacity="0.5"/>
-      <rect x="975" y="369" width="7.6" height="7.6" rx="1.5" fill="#E2402E" opacity="0.5"/>
-    </g>
-  </svg>
+  <div class="plant-bg" aria-hidden="true"></div>
 
   <div class="page">
     <header>
@@ -297,9 +32,14 @@
         <img src="Logo.png" alt="">
         <span class="brand-name">AEC <span>VERSE</span></span>
       </div>
-      <div class="lang" role="group" aria-label="เลือกภาษา">
-        <button type="button" id="langTh" aria-pressed="true" onclick="setLang('th')">TH</button>
-        <button type="button" id="langEn" aria-pressed="false" onclick="setLang('en')">EN</button>
+      <div class="head-tools">
+        <button type="button" class="theme-btn" id="themeBtn" title="เปลี่ยนเป็นโหมดมืด" aria-label="เปลี่ยนเป็นโหมดมืด">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 010 18z" fill="currentColor"/></svg>
+        </button>
+        <div class="lang" role="group" aria-label="เลือกภาษา">
+          <button type="button" id="langTh" aria-pressed="true" onclick="setLang('th')">TH</button>
+          <button type="button" id="langEn" aria-pressed="false" onclick="setLang('en')">EN</button>
+        </div>
       </div>
     </header>
 

@@ -4790,6 +4790,19 @@ function lobbyOrbitTick() {
 
 function setLobbyStatus(text) { const el = $('lobby-status'); if (el) el.textContent = text; }
 
+// ปิดหน้าเริ่มแล้วส่งกล้องคืนให้ผู้เล่น (ใช้ทั้งปุ่ม เริ่มสำรวจ และปุ่มเข้า VR)
+function leaveLobby() {
+    lobbyActive = false;
+    controls.enabled = (viewMode === 'third'); // เคารพมุมกล้องที่เลือกไว้ ไม่ใช่เปิดลากกล้องเสมอ
+    resetCameraToAvatar();
+
+    const lobby = $('world-lobby');
+    if (lobby) {
+        lobby.classList.add('lobby-hidden');
+        setTimeout(() => { lobby.style.display = 'none'; }, 600);
+    }
+}
+
 async function startWorld() {
     const btn = $('lobby-start');
     if (btn) btn.disabled = true;
@@ -4808,15 +4821,7 @@ async function startWorld() {
         }
     }
 
-    lobbyActive = false;
-    controls.enabled = (viewMode === 'third'); // เคารพมุมกล้องที่เลือกไว้ ไม่ใช่เปิดลากกล้องเสมอ
-    resetCameraToAvatar();
-
-    const lobby = $('world-lobby');
-    if (lobby) {
-        lobby.classList.add('lobby-hidden');
-        setTimeout(() => { lobby.style.display = 'none'; }, 600);
-    }
+    leaveLobby();
 
     // เข้าเต็มจอ — ต้องขอในจังหวะที่ยังนับเป็นการกดของผู้ใช้อยู่ (เรียกจากตัวจัดการคลิกนี้)
     // ถ้าถูกปฏิเสธ (นโยบายเบราว์เซอร์/iframe ไม่อนุญาต) ก็ยังเดินชมได้ตามปกติ แค่ไม่เต็มจอ
