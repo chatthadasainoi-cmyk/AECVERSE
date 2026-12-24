@@ -45,7 +45,7 @@ window.AecNotifications = (function () {
       .notif-head{display:flex;align-items:center;justify-content:space-between;gap:8px;
         padding:11px 13px;border-bottom:1px solid var(--border-soft,#EEEBEB);}
       .notif-head b{font-size:12.5px;font-weight:800;color:var(--text-0,#1B1F24);}
-      .notif-head button{background:none;border:none;color:var(--blue,#0F766E);font-size:11px;font-weight:700;
+      .notif-head button{background:none;border:none;color:var(--blue,#1F63BE);font-size:11px;font-weight:700;
         cursor:pointer;font-family:inherit;padding:2px 4px;}
       .notif-head button:disabled{color:var(--text-2,#6B7280);cursor:default;}
       .notif-list{max-height:min(60vh,380px);overflow-y:auto;}
@@ -54,9 +54,9 @@ window.AecNotifications = (function () {
       /* แถวไม่ใช่ลิงก์แล้ว แต่ยังกดได้ — ต้องบอกด้วยเคอร์เซอร์ว่ากดได้
          เฉพาะแถวที่มีหน้าให้ไปต่อเท่านั้น แถวที่ไม่มีลิงก์กดแล้วไม่เกิดอะไร */
       .notif-item[data-link]{cursor:pointer;}
-      .notif-item:focus-visible{outline:2px solid var(--blue,#0F766E);outline-offset:-2px;}
+      .notif-item:focus-visible{outline:2px solid var(--blue,#1F63BE);outline-offset:-2px;}
       .notif-item:last-child{border-bottom:none;}
-      .notif-item.unread{background:var(--blue-soft,#EEF6F5);}
+      .notif-item.unread{background:var(--blue-soft,#EAF1FB);}
       .notif-item:hover{background:var(--panel-2,#F6F3F3);}
       .notif-item .ni-ic{font-size:15px;line-height:1.3;flex-shrink:0;}
       .notif-item .ni-t{display:block;font-size:12px;font-weight:700;color:var(--text-0,#1B1F24);line-height:1.45;}

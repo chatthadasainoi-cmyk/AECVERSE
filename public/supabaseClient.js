@@ -57,7 +57,7 @@ function aecShowRoleGate(state, detail){
       '<br>เพื่อความปลอดภัย ระบบจะยังไม่เปิดหน้านี้ให้</div>' +
       '<button onclick="location.reload()" style="margin-top:6px;padding:9px 18px;border-radius:9px;cursor:pointer;' +
       'font-family:inherit;font-size:12.5px;font-weight:700;background:#111826;border:1px solid #1c2531;color:#eef2f7;">ลองใหม่</button>' +
-      '<button onclick="location.href=\'PublicHome.html\'" style="padding:9px 18px;border-radius:9px;cursor:pointer;' +
+      '<button onclick="location.href=\'Visitor.html\'" style="padding:9px 18px;border-radius:9px;cursor:pointer;' +
       'font-family:inherit;font-size:12.5px;font-weight:700;background:transparent;border:1px solid #1c2531;color:#9aa7b8;">กลับหน้าหลัก</button>';
   }
   return el;
@@ -85,7 +85,7 @@ async function guardAdminOnly(allowRoles){
   }
   if (!allowed.includes(body.role)) {
     aecShowRoleGate('denied', 'บัญชีของคุณมีสิทธิ์ระดับ "' + body.role + '"');
-    setTimeout(() => { window.location.href = 'PublicHome.html'; }, 1200);
+    setTimeout(() => { window.location.href = 'Visitor.html'; }, 1200);
     return false;
   }
   gate.remove();          // ผ่านแล้วค่อยเปิดหน้าให้เห็น
