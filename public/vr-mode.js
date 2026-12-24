@@ -6,7 +6,8 @@
    สามอย่างที่ต้องมีตามหลักการ VR บนเว็บ:
      1. ปุ่มเข้าโหมด VR              -> ปุ่มลอยมุมขวาบน ขึ้นเฉพาะเครื่องที่รองรับจริง
      2. เรนเดอร์สองตา (stereoscopic) -> renderer.xr.enabled + setAnimationLoop
-     3. คอนโทรลเลอร์                 -> อนาล็อกเดินลื่น + ไกวาร์ปไปจุดที่เล็ง
+     3. คอนโทรลเลอร์                 -> ซ้ายเดิน ขวาหันตัว ไกดูข้อมูล ปุ่มบีบวาร์ป
+        แว่นใส่มือถือ (ไม่มีคอนโทรลเลอร์) -> แตะค้างเดินหน้า แตะสั้นดูข้อมูล
 
    ทำเป็นไฟล์แยกและไม่แตะโค้ดเดิมเลยนอกจากบรรทัดเดียวในลูปวาดภาพ
    ถ้าไฟล์นี้โหลดไม่สำเร็จหรือเครื่องไม่รองรับ VR ทุกอย่างยังทำงานเหมือนเดิมทุกประการ
@@ -24,12 +25,17 @@ window.AecVR = (function () {
   let ready = false;
 
   const SPEED = 2.4;         // เมตรต่อวินาที ตอนเดินด้วยอนาล็อก
+  const WARP_MAX = 25;       // วาร์ปได้ไกลสุดกี่เมตร
+  const GAZE_HOLD_MS = 350;  // แว่นใส่มือถือ: แตะค้างเกินนี้ = เดินหน้า
+  let turnLatch = false;     // โยกอนาล็อกขวาหนึ่งครั้ง = หันหนึ่งครั้ง
   const DEADZONE = 0.15;     // ปัดค่าอนาล็อกที่สั่นเองรอบๆ ศูนย์ทิ้ง
 
   const _fwd = new THREE.Vector3();
   const _right = new THREE.Vector3();
   const _rayOrigin = new THREE.Vector3();
   const _rayDir = new THREE.Vector3();
+  const _head = new THREE.Vector3();       // หัวผู้ใช้ในโลก (อัปเดตทุกเฟรม)
+  const _normal = new THREE.Vector3();
   const _mat = new THREE.Matrix4();
   const raycaster = new THREE.Raycaster();
 
@@ -45,15 +51,21 @@ window.AecVR = (function () {
     s.textContent = `
       #vr-enter{position:absolute;top:14px;right:14px;z-index:70;display:none;align-items:center;gap:7px;
         padding:9px 14px;border-radius:10px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:800;
-        background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;border:none;
-        box-shadow:0 6px 20px rgba(168,85,247,.35);}
-      #vr-enter:hover{filter:brightness(1.1);}
+        background:#1F63BE;color:#fff;border:none;box-shadow:0 4px 14px rgba(20,26,34,.22);}
+      #vr-enter:hover{background:#174E99;}
       #vr-enter.on{display:inline-flex;}
       #vr-enter.busy{opacity:.6;cursor:default;}
       #vr-hint{position:absolute;top:56px;right:14px;z-index:70;display:none;max-width:250px;
         padding:9px 12px;border-radius:9px;background:rgba(4,7,12,.9);border:1px solid var(--border,#1c2531);
         color:var(--text-1,#9aa7b8);font-size:10.5px;line-height:1.65;}
       #vr-hint.on{display:block;}
+      #lobby-vr{display:none;width:100%;margin-top:9px;min-height:44px;padding:11px;border-radius:10px;cursor:pointer;
+        font-family:inherit;font-size:14px;font-weight:700;background:transparent;color:#7DB2FB;border:1.5px solid #2F74D0;}
+      #lobby-vr.on{display:block;}
+      #lobby-vr:hover{background:rgba(47,116,208,.14);}
+      /* โลกยังโหลดไม่เสร็จ = รอเหมือนปุ่มเริ่มสำรวจ */
+      #lobby-vr:disabled,#lobby-start:disabled ~ #lobby-vr{opacity:.55;cursor:default;}
+      html.aec-light #lobby-vr{color:#1F63BE;border-color:#1F63BE;}
     `;
     document.head.appendChild(s);
   }
@@ -65,13 +77,24 @@ window.AecVR = (function () {
     const btn = document.createElement('button');
     btn.id = 'vr-enter';
     btn.type = 'button';
-    btn.innerHTML = '🥽 <span>เข้าโหมด VR</span>';
+    btn.innerHTML = '<span>เข้าโหมด VR</span>';
     host.appendChild(btn);
     const hint = document.createElement('div');
     hint.id = 'vr-hint';
-    hint.textContent = 'อนาล็อกซ้าย = เดิน · เหนี่ยวไกเล็งอุปกรณ์แล้วปล่อย = ดูข้อมูลที่ข้อมือ (จิ้มซ้ำได้เรื่อยๆ เล็งที่ว่างแล้วปล่อย = ปิดป้าย) · ปุ่มบีบเล็งพื้นแล้วปล่อย = วาร์ป';
+    hint.textContent = 'อนาล็อกซ้าย = เดิน · อนาล็อกขวา = หันตัว · เหนี่ยวไกเล็งอุปกรณ์แล้วปล่อย = ดูข้อมูลที่ข้อมือ (จิ้มซ้ำได้เรื่อยๆ เล็งที่ว่างแล้วปล่อย = ปิดป้าย) · ปุ่มบีบเล็งพื้นแล้วปล่อย = วาร์ป';
     host.appendChild(hint);
     btn.addEventListener('click', toggle);
+
+    // หน้าเริ่ม (ล็อบบี้) บังปุ่มมุมขวาอยู่ คนใส่แว่นจึงต้องมีปุ่ม VR ในหน้าเริ่มด้วย
+    const start = document.getElementById('lobby-start');
+    if (start) {
+      const lb = document.createElement('button');
+      lb.id = 'lobby-vr';
+      lb.type = 'button';
+      lb.textContent = 'เข้าแบบ VR (ใส่แว่น)';
+      start.insertAdjacentElement('afterend', lb);
+      lb.addEventListener('click', toggle);
+    }
 
     // ปุ่มโผล่เฉพาะเครื่องที่เข้าโหมด VR ได้จริงเท่านั้น
     // บนคอมทั่วไปที่ไม่มีแว่น ปุ่มนี้ไม่มีประโยชน์อะไรเลย มีแต่เกะกะมุมจอ
@@ -94,7 +117,9 @@ window.AecVR = (function () {
     const btn = document.getElementById('vr-enter');
     const show = yes => {
       vrSupported = !!yes;
-      if (btn) btn.classList.toggle('on', vrSupported);   // ไม่รองรับ = ไม่ต้องมีปุ่ม
+      // ไม่รองรับ = ไม่ต้องมีปุ่ม
+      if (btn) btn.classList.toggle('on', vrSupported);
+      document.getElementById('lobby-vr')?.classList.toggle('on', vrSupported);
       return vrSupported;
     };
     if (!navigator.xr || !navigator.xr.isSessionSupported) return Promise.resolve(show(false));
@@ -119,7 +144,7 @@ window.AecVR = (function () {
     const g = new THREE.Group();
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(0.28, 0.38, 32),
-      new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0xF59E0B, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
     );
     ring.rotation.x = -Math.PI / 2;
     g.add(ring);
@@ -304,8 +329,13 @@ window.AecVR = (function () {
     const host = controller || controllers[0];
     if (host && panel) {
       if (panel.parent !== host) host.add(panel);
-      panel.position.set(0, 0.17, 0.03);
-      panel.rotation.set(-Math.PI / 3, 0, 0);
+      if (host.userData.gaze) {          // แว่นใส่มือถือไม่มีคอนโทรลเลอร์ -> ลอยป้ายไว้ตรงหน้า
+        panel.position.set(0, -0.05, -0.8);
+        panel.rotation.set(0, 0, 0);
+      } else {
+        panel.position.set(0, 0.17, 0.03);
+        panel.rotation.set(-Math.PI / 3, 0, 0);
+      }
       panel.visible = true;
     }
 
@@ -326,14 +356,16 @@ window.AecVR = (function () {
 
   // ---------- คอนโทรลเลอร์ ----------
   function setupControllers() {
-    controllers = [];
+    // three คืนคอนโทรลเลอร์ตัวเดิมทุกครั้ง ถ้าผูก event ซ้ำตอนเข้า VR รอบสอง
+    // ปล่อยไกครั้งเดียวจะทำงานสองรอบ รอบหลังเป้าว่างแล้วจึงปิดป้ายที่เพิ่งเปิดทันที
+    if (controllers.length) return;
     for (let i = 0; i < 2; i++) {
       const c = renderer.xr.getController(i);
       c.userData.index = i;
       // เส้นเล็งยิงออกจากหัวคอนโทรลเลอร์ ให้ผู้ใช้รู้ว่ากำลังชี้ไปทางไหน
       const line = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -6)]),
-        new THREE.LineBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.6 })
+        new THREE.LineBasicMaterial({ color: 0x549CFC, transparent: true, opacity: 0.6 })
       );
       line.name = 'aim';
       line.visible = false;
@@ -342,28 +374,36 @@ window.AecVR = (function () {
       // ปุ่มบีบ (grip) = วาร์ปไปจุดที่เล็ง
       // แยกสองปุ่มเพราะถ้าใช้ปุ่มเดียวแล้วเดาเอาว่าเล็งพื้นหรือเล็งอุปกรณ์
       // จะเดาผิดบ่อยมาก — อุปกรณ์ตั้งอยู่บนพื้น เล็งพลาดนิดเดียวก็ได้คนละอย่าง
-      c.addEventListener('selectstart', () => { c.userData.aiming = 'info'; });
+      c.addEventListener('selectstart', e => {
+        c.userData.aiming = 'info';
+        c.userData.gaze = !!(e.data && e.data.targetRayMode === 'gaze');
+        c.userData.pressedAt = performance.now();
+      });
       c.addEventListener('selectend', () => {
+        // แว่นใส่มือถือ: แตะค้าง = เดินหน้า ปล่อยแล้วจบ ไม่นับเป็นการจิ้มดูข้อมูล
+        const walked = isGazeWalking(c);
         // เก็บเป้าไว้ก่อน แล้วล้างสถานะให้เรียบร้อยทันที
         // ถ้าปล่อยให้ล้างทีหลังแล้วโค้ดตรงกลางพลาดขึ้นมา สถานะจะค้าง
         // และการจิ้มครั้งต่อไปจะไม่ทำงาน — กลายเป็น "จิ้มได้ครั้งเดียว"
-        const target = aimMesh;
+        let target = aimMesh;
+        if (!walked && !target) { try { target = castAll(c); } catch (err) { /* ถือว่าไม่โดนอะไร */ } }
         c.userData.aiming = null;
         line.visible = false;
         if (marker) marker.visible = false;
         aimHit = null; aimMesh = null;
         // จิ้มโดนชิ้นส่วน = ดูข้อมูล · จิ้มที่ว่างเปล่า = ปิดป้ายทิ้ง (วิธีปิดป้ายในแว่น)
+        if (walked) return;
         try { if (target) showPartInfo(target, c); else hideWristPanel(); }
         catch (err) { console.warn('[VR] จิ้มดูข้อมูลไม่สำเร็จ:', err); }
       });
       c.addEventListener('squeezestart', () => { c.userData.aiming = 'warp'; });
       c.addEventListener('squeezeend', () => {
-        const to = aimHit;
+        const to = aimHit ? aimHit.clone() : null;
         c.userData.aiming = null;
         line.visible = false;
         if (marker) marker.visible = false;
         aimHit = null; aimMesh = null;
-        try { if (to) teleport(to.x, to.z); }
+        try { if (to) teleport(to.x, to.z, to.y); }
         catch (err) { console.warn('[VR] วาร์ปไม่สำเร็จ:', err); }
       });
       dolly.add(c);
@@ -372,19 +412,52 @@ window.AecVR = (function () {
   }
 
   // ---------- การเคลื่อนที่ ----------
-  function teleport(x, z) {
-    dolly.position.x = x;
-    dolly.position.z = z;
-    syncAvatar();
-    say('วาร์ปไปจุดที่เล็งไว้');
+  // ท่าของหัวในเฟรมนี้: getCamera() อัปเดต camera ให้ตรงกับแว่น
+  // camera.position = ตำแหน่งหัวเทียบกับแท่นยืน, camera.matrixWorld = ตำแหน่งจริงในโลก
+  // (ห้ามเรียก getWorldDirection กับกล้อง VR ของ three r128 มันเขียนทับท่าของแว่นในเฟรมนั้น)
+  function readHead() {
+    renderer.xr.getCamera(camera);
+    const e = camera.matrixWorld.elements;
+    _head.set(e[12], e[13], e[14]);
+    _fwd.set(-e[8], 0, -e[10]);
+    if (_fwd.lengthSq() < 1e-6) return false;   // ก้ม/เงยตรงเป๊ะ ไม่มีทิศหน้า
+    _fwd.normalize();
+    return true;
   }
 
-  // ให้ตัวละครในโลกตามตำแหน่งของคนใส่แว่น คนอื่นจะได้เห็นว่าเราอยู่ตรงไหน
-  function syncAvatar() {
+  function teleport(x, z, y) {
+    // ผู้ใช้อาจยืนไม่ตรงกลางห้อง — หักระยะนั้นออก ให้ "หัว" ไปโผล่ตรงจุดที่เล็ง
+    readHead();
+    dolly.position.x += x - _head.x;
+    dolly.position.z += z - _head.z;
+    if (typeof y === 'number') {
+      dolly.position.y = y;
+      if (typeof avatarModel !== 'undefined' && avatarModel) avatarModel.position.y = y;
+    }
+    dolly.updateMatrixWorld(true);
+    readHead();
+    syncAvatar(true);
+  }
+
+  // หันทีละ 30 องศารอบหัวผู้ใช้ — หมุนลื่นๆ ทำให้เวียนหัว
+  function snapTurn(dir) {
+    const a = -dir * Math.PI / 6;
+    const dx = dolly.position.x - _head.x, dz = dolly.position.z - _head.z;
+    const c = Math.cos(a), s = Math.sin(a);
+    dolly.position.x = _head.x + dx * c + dz * s;
+    dolly.position.z = _head.z - dx * s + dz * c;
+    dolly.rotation.y += a;
+    dolly.updateMatrixWorld(true);
+  }
+
+  // ให้ตัวละครในโลกตามตำแหน่งและทิศของคนใส่แว่น คนอื่นจะได้เห็นว่าเราอยู่ตรงไหน
+  function syncAvatar(moved) {
     if (typeof avatarModel === 'undefined' || !avatarModel) return;
-    avatarModel.position.x = dolly.position.x;
-    avatarModel.position.z = dolly.position.z;
-    if (typeof groundSnapped !== 'undefined') groundSnapped = false;   // หาระดับพื้นของที่ใหม่
+    avatarModel.position.x = _head.x;
+    avatarModel.position.z = _head.z;
+    avatarModel.rotation.y = Math.atan2(-_fwd.x, -_fwd.z);
+    avatarModel.visible = false;      // ไม่งั้นจะมองเห็นข้างในหัวตัวเอง (คนอื่นยังเห็นเราตามปกติ)
+    if (moved && typeof groundSnapped !== 'undefined') groundSnapped = false;   // หาระดับพื้นของที่ใหม่
   }
 
   // ยกแท่นยืนให้อยู่ระดับพื้นตรงนั้น ระบบหาพื้นเดิมคำนวณให้อยู่แล้ว
@@ -403,70 +476,115 @@ window.AecVR = (function () {
     return { x, y };
   }
 
-  function updateLocomotion(dt) {
-    if (!session) return;
-    const sources = session.inputSources;
-    if (!sources) return;
-    for (const src of sources) {
-      const stick = readStick(src);
-      if (!stick) continue;
-      // เดินตามทิศที่ "หันหน้าอยู่จริง" ไม่ใช่ทิศของแท่นยืน — ผู้ใช้หันหัวไปทางไหนก็เดินทางนั้น
-      const cam = renderer.xr.getCamera ? renderer.xr.getCamera(camera) : camera;
-      cam.getWorldDirection(_fwd);
-      _fwd.y = 0;
-      if (_fwd.lengthSq() < 1e-6) continue;
-      _fwd.normalize();
-      _right.set(_fwd.z, 0, -_fwd.x);          // ตั้งฉากกับทิศหน้าบนระนาบพื้น
-      const step = SPEED * dt;
-      dolly.position.x += (_fwd.x * -stick.y + _right.x * stick.x) * step;
-      dolly.position.z += (_fwd.z * -stick.y + _right.z * stick.x) * step;
-      syncAvatar();
-      break;                                   // ใช้อนาล็อกอันเดียวพอ ไม่ให้สองมือสั่งสวนกัน
-    }
+  function isGazeWalking(c) {
+    return !!(c.userData.gaze && c.userData.aiming && performance.now() - c.userData.pressedAt > GAZE_HOLD_MS);
   }
 
+  function updateLocomotion(dt) {
+    if (!session) return;
+    const sources = Array.from(session.inputSources || []);
+    const pads = sources.filter(s => s.gamepad);
+    let mx = 0, my = 0, turning = false;
+    for (const src of pads) {
+      const stick = readStick(src);
+      // ถือสองมือ: ขวา = หันตัว ซ้าย = เดิน · มีมือเดียว: ใช้เดิน
+      if (src.handedness === 'right' && pads.length > 1) {
+        const x = stick ? stick.x : 0;
+        if (Math.abs(x) > 0.6) {
+          turning = true;
+          if (!turnLatch) { turnLatch = true; snapTurn(Math.sign(x)); readHead(); }
+        }
+        continue;
+      }
+      if (stick) { mx = stick.x; my = stick.y; }
+    }
+    if (!turning) turnLatch = false;
+    if (controllers.some(isGazeWalking)) my = -1;
+    if (!mx && !my) return;
+    // เดินตามทิศที่ "หันหน้าอยู่จริง" ไม่ใช่ทิศของแท่นยืน — ผู้ใช้หันหัวไปทางไหนก็เดินทางนั้น
+    _right.set(-_fwd.z, 0, _fwd.x);            // ขวามือของทิศหน้าบนระนาบพื้น
+    const step = SPEED * dt;
+    const dx = (_fwd.x * -my + _right.x * mx) * step;
+    const dz = (_fwd.z * -my + _right.z * mx) * step;
+    dolly.position.x += dx; dolly.position.z += dz;
+    _head.x += dx; _head.z += dz;
+    syncAvatar(true);
+  }
+
+  function setRay(c) {
+    _mat.identity().extractRotation(c.matrixWorld);
+    _rayOrigin.setFromMatrixPosition(c.matrixWorld);
+    _rayDir.set(0, 0, -1).applyMatrix4(_mat).normalize();
+    raycaster.set(_rayOrigin, _rayDir);
+    raycaster.far = 40;
+  }
+
+  // ชิ้นเบาเท่านั้น (รายการเดียวกับที่ใช้ตอนเอาเมาส์ชี้) — ท่อที่รวมเป็นก้อนเดียวมีหลายล้านสามเหลี่ยม
+  // ยิงตรวจทุกเฟรมภาพในแว่นจะค้าง
+  function castLight() {
+    if (typeof hoverList === 'undefined' || !hoverList.length) return null;
+    return raycaster.intersectObjects(hoverList, false)[0] || null;
+  }
+
+  // ปล่อยไกแล้วยังไม่โดนชิ้นเบา -> ตรวจทั้งโมเดลครั้งเดียว (เท่ากับคลิกเมาส์หนึ่งครั้ง)
+  function castAll(c) {
+    if (typeof factoryModel === 'undefined' || !factoryModel) return null;
+    setRay(c);
+    const hit = castLight() || raycaster.intersectObject(factoryModel, true)[0];
+    return hit ? hit.object : null;
+  }
+
+  // จุดวาร์ป: พื้นผิวที่หงายขึ้น หรือพื้นระดับที่ยืนอยู่ — เล็งผนังวาร์ปไม่ได้
+  function warpPoint(hit) {
+    let floor = null;
+    if (_rayDir.y < -0.02) {
+      const d = (dolly.position.y - _rayOrigin.y) / _rayDir.y;
+      if (d > 0 && d < WARP_MAX) floor = { d, p: _rayOrigin.clone().addScaledVector(_rayDir, d) };
+    }
+    if (hit && hit.distance < WARP_MAX && (!floor || hit.distance < floor.d)) {
+      const up = hit.face ? _normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).y : 0;
+      return up > 0.6 ? hit.point.clone() : null;
+    }
+    return floor && floor.p;
+  }
+
+  let nextCastAt = 0;
   function updateAim() {
     if (!marker) return;
-    let shown = false;
-    for (const c of controllers) {
-      const line = c.getObjectByName('aim');
-      if (!c.userData.aiming) { if (line) line.visible = false; continue; }
-      if (line) line.visible = true;
-      _mat.identity().extractRotation(c.matrixWorld);
-      _rayOrigin.setFromMatrixPosition(c.matrixWorld);
-      _rayDir.set(0, 0, -1).applyMatrix4(_mat).normalize();
-      raycaster.set(_rayOrigin, _rayDir);
-      raycaster.far = 40;
-      const targets = [];
-      if (typeof factoryModel !== 'undefined' && factoryModel) targets.push(factoryModel);
-      if (!targets.length) break;
-      const hits = raycaster.intersectObjects(targets, true);
-      if (hits.length) {
-        aimHit = hits[0].point;
-        aimMesh = hits[0].object;
-        // ฟ้าตอนจิ้มดูข้อมูล ม่วงตอนวาร์ป — รู้ได้ทันทีว่ากำลังจะทำอะไร
-        const info = c.userData.aiming === 'info';
-        if (line.material) line.material.color.setHex(info ? 0x22d3ee : 0xa855f7);
-        marker.position.set(aimHit.x, aimHit.y + 0.02, aimHit.z);
-        marker.visible = !info;      // วงวาร์ปโชว์เฉพาะตอนจะวาร์ป
-        shown = true;
-      }
-      break;
-    }
-    if (!shown) { marker.visible = false; aimHit = null; aimMesh = null; }
+    const c = controllers.find(k => k.userData.aiming);
+    controllers.forEach(k => { const l = k.getObjectByName('aim'); if (l) l.visible = k === c && !k.userData.gaze; });
+    if (!c) { marker.visible = false; aimHit = null; aimMesh = null; nextCastAt = 0; return; }
+    const t0 = performance.now();
+    if (t0 < nextCastAt) return;                 // ใช้ผลเดิมไปก่อน
+    setRay(c);
+    const hit = castLight();
+    nextCastAt = performance.now() + Math.max(50, (performance.now() - t0) * 4);   // เครื่องช้ายิ่งเว้นนาน
+    // ฟ้าตอนจิ้มดูข้อมูล ส้มตอนวาร์ป — รู้ได้ทันทีว่ากำลังจะทำอะไร
+    const info = c.userData.aiming === 'info';
+    const line = c.getObjectByName('aim');
+    if (line && line.material) line.material.color.setHex(info ? 0x549CFC : 0xF59E0B);
+    aimMesh = info && hit ? hit.object : null;
+    aimHit = info ? null : warpPoint(hit);
+    marker.visible = !!aimHit;
+    if (aimHit) marker.position.set(aimHit.x, aimHit.y + 0.02, aimHit.z);
   }
 
   // เรียกจากลูปวาดภาพหลักทุกเฟรม
   function update(dt) {
-    if (!session) return;
-    updateLocomotion(dt || 0.016);
+    if (!session || !renderer.xr.isPresenting) return;
+    if (readHead()) { syncAvatar(false); updateLocomotion(dt || 0.016); }
     updateAim();
     followGround();
   }
 
   // ---------- เข้า/ออกโหมด VR ----------
+  let entering = false;
   async function enter() {
-    if (!navigator.xr) { say('เบราว์เซอร์นี้ไม่รองรับ WebXR', '#ef4444'); return; }
+    if (entering || session) return;
+    entering = true;
+    const lobbyBtn = document.getElementById('lobby-vr');
+    if (lobbyBtn) lobbyBtn.disabled = true;
+    let s = null;
     const btn = document.getElementById('vr-enter');
     if (btn) btn.classList.add('busy');
     try {
@@ -475,12 +593,28 @@ window.AecVR = (function () {
       if (!panel) panel = makeWristPanel();
       renderer.xr.enabled = true;
 
-      const s = await navigator.xr.requestSession('immersive-vr', {
+      s = await navigator.xr.requestSession('immersive-vr', {
         optionalFeatures: ['local-floor', 'bounded-floor']
       });
+      s.addEventListener('end', onEnded);
+      // ลำดับสำคัญ: ต้องตั้งลูปก่อน setSession — three หยุดลูปของหน้าจอให้เองตอนเริ่ม session
+      // ถ้าตั้งทีหลังจะมีสองลูปวิ่งพร้อมกัน (จอ + แว่น) ภาพในแว่นกระตุก
+      window.AEC_XR_ACTIVE = true;             // ลูปวาดภาพหลักจะหยุดใช้ requestAnimationFrame
+      renderer.setAnimationLoop(animate);
+      setupControllers();                      // ก่อน setSession ไม่งั้นอาจพลาดตอนแว่นแจ้งว่ามีคอนโทรลเลอร์
       await renderer.xr.setSession(s);
       session = s;
-      window.AEC_XR_ACTIVE = true;             // ลูปวาดภาพหลักจะหยุดใช้ requestAnimationFrame
+
+      // กดจากหน้าเริ่ม: ตั้งชื่อเล่น ปิดหน้าเริ่ม ไม่ต้องขอเต็มจอ
+      if (typeof lobbyActive !== 'undefined' && lobbyActive && typeof leaveLobby === 'function') {
+        const nick = (document.getElementById('lobby-nickname')?.value || '').trim().slice(0, 20);
+        if (nick && typeof mpSocket !== 'undefined' && mpSocket && mpSocket.connected) mpSocket.emit('set_nickname', nick);
+        if (nick && typeof supabaseClient !== 'undefined') {
+          Promise.resolve(supabaseClient.auth.updateUser({ data: { display_name: nick } })).catch(() => {});
+        }
+        leaveLobby();
+      }
+      if (typeof cancelAutoWalk === 'function') cancelAutoWalk();
 
       // เริ่มยืนตรงจุดที่ตัวละครอยู่ตอนนั้น
       if (typeof avatarModel !== 'undefined' && avatarModel) {
@@ -489,21 +623,23 @@ window.AecVR = (function () {
       camera.position.set(0, 0, 0);            // ตำแหน่งหัวมาจากแว่น ไม่ใช่จากโค้ดเรา
       camera.rotation.set(0, 0, 0);
 
-      setupControllers();
-      renderer.setAnimationLoop(animate);
-      s.addEventListener('end', onEnded);
 
       document.getElementById('vr-hint')?.classList.add('on');
       if (btn) { btn.classList.remove('busy'); btn.querySelector('span').textContent = 'ออกจากโหมด VR'; }
-      say('เข้าโหมด VR แล้ว — อนาล็อกเดิน · ไกจิ้มดูข้อมูล (เล็งที่ว่างแล้วปล่อย = ปิดป้าย) · ปุ่มบีบวาร์ป');
+      say('เข้าโหมด VR แล้ว — อนาล็อกซ้ายเดิน · ขวาหันตัว · ไกจิ้มดูข้อมูล (เล็งที่ว่างแล้วปล่อย = ปิดป้าย) · ปุ่มบีบวาร์ป');
     } catch (err) {
       if (btn) btn.classList.remove('busy');
+      if (s) { try { await s.end(); } catch (e) { /* ปิดไปแล้ว */ } }   // ปิดค้างไว้จะกดเข้าใหม่ไม่ได้
       console.warn('[VR] เข้าโหมด VR ไม่สำเร็จ:', err);
       say('เข้าโหมด VR ไม่สำเร็จ: ' + (err && err.message ? err.message : 'ไม่ทราบสาเหตุ'), '#ef4444');
+    } finally {
+      entering = false;
+      if (lobbyBtn) lobbyBtn.disabled = false;
     }
   }
 
   function onEnded() {
+    if (!window.AEC_XR_ACTIVE) return;
     session = null;
     window.AEC_XR_ACTIVE = false;
     renderer.setAnimationLoop(null);
@@ -513,17 +649,22 @@ window.AecVR = (function () {
     controllers.forEach(c => { const l = c.getObjectByName('aim'); if (l) l.visible = false; });
     // คืนกล้องให้โค้ดเดิมคุมต่อ — โค้ดเดิมสั่ง camera.position เป็นพิกัดโลก
     // ถ้าปล่อยแท่นยืนค้างไว้ที่อื่น กล้องจะเพี้ยนไปทั้งระบบ
-    if (dolly) dolly.position.set(0, 0, 0);
+    if (dolly) { dolly.position.set(0, 0, 0); dolly.rotation.set(0, 0, 0); dolly.updateMatrixWorld(true); }
+    controllers.forEach(c => { c.userData.aiming = null; });
+    if (typeof avatarModel !== 'undefined' && avatarModel) avatarModel.visible = typeof viewMode === 'undefined' || viewMode !== 'first';
     document.getElementById('vr-hint')?.classList.remove('on');
     const btn = document.getElementById('vr-enter');
     if (btn) btn.querySelector('span').textContent = 'เข้าโหมด VR';
     if (typeof resetCameraToAvatar === 'function') resetCameraToAvatar();
+    window.dispatchEvent(new Event('resize'));        // ขนาดจออาจเปลี่ยนไประหว่างใส่แว่น
+    if (typeof setTourChrome === 'function') setTourChrome();
     if (typeof animate === 'function') animate();     // กลับไปวาดด้วย requestAnimationFrame ตามเดิม
     say('ออกจากโหมด VR แล้ว', '#94a3b8');
   }
 
   async function toggle() {
     if (session) { session.end().catch(() => {}); return; }
+    if (typeof lobbyActive !== 'undefined' && lobbyActive && document.getElementById('lobby-start')?.disabled) return;
     // เช็คสดทุกครั้งที่กด สิทธิ์อาจเพิ่งถูกให้หลังโหลดหน้าไปแล้ว
     const okNow = await refreshSupport();
     if (okNow) { enter(); return; }
@@ -534,6 +675,7 @@ window.AecVR = (function () {
   function init() {
     if (ready) return;
     if (typeof renderer === 'undefined' || typeof scene === 'undefined' || typeof camera === 'undefined') return;
+    if (typeof PREVIEW_MODE !== 'undefined' && PREVIEW_MODE) return;   // ภาพตัวอย่างหน้า Login
     ready = true;
     ensureDolly();
     mountButton();
