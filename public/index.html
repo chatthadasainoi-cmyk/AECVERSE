@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>AEC VERSE — Digital Twin 3D Viewer</title>
     <link rel="icon" type="image/png" href="Logo.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -32,6 +32,8 @@
 <link rel="stylesheet" href="ui-polish.css">
 <link rel="stylesheet" href="world-light.css">
 <script src="world-light.js"></script>
+<link rel="stylesheet" href="mobile-world.css">
+<script src="mobile-world.js"></script>
 </head>
 <body>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/nipplejs/0.10.1/nipplejs.min.js"></script>
@@ -378,11 +380,20 @@
             <button class="panel-action-btn action-block" style="margin-top:14px;max-width:220px;" onclick="confirmLoadLargeModel()">🚀 โหลดเลย (เสี่ยงเบราว์เซอร์ค้าง)</button>
         </div>
 
+        <!-- ย้ายจุดที่ปักไว้: ลากลูกศรหรือแตะตำแหน่งใหม่ (app.js: startMarkerMove) -->
+        <div id="marker-move-bar" role="group" aria-label="ย้ายจุด">
+            <div class="mm-t">ลากลูกศร หรือกดตรงที่ต้องการ<span id="marker-move-pos"></span></div>
+            <div class="mm-b">
+                <button type="button" onclick="cancelMarkerMove()">ยกเลิก</button>
+                <button type="button" class="go" onclick="saveMarkerMove()">บันทึก</button>
+            </div>
+        </div>
+
         <div id="mobile-controls-container">
             <div id="mobile-joystick-zone"></div>
             <div id="mobile-action-zone">
-                <button id="btn-mobile-interact" class="mobile-action-btn">🔍 Interact</button>
-                <button id="btn-mobile-jump" class="mobile-action-btn" style="background: rgba(59,130,246,0.25); border-color: #3b82f6;">🦘 Jump</button>
+                <button id="btn-mobile-interact" class="mobile-action-btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/></svg>ดูข้อมูล</button>
+                <button id="btn-mobile-jump" class="mobile-action-btn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V6M6 12l6-6 6 6"/></svg>กระโดด</button>
             </div>
         </div>
 
@@ -627,6 +638,10 @@
             <button class="type-modal-close" onclick="closeMarkerEditor()">✕</button>
         </div>
         <p id="marker-editor-target"></p>
+        <button type="button" id="marker-move-btn" class="panel-action-btn marker-move-btn" onclick="startMarkerMove()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg>
+            ย้ายตำแหน่งจุด
+        </button>
         <label class="marker-field-label">ชื่อจุด (เดินเข้าใกล้แล้วจะเห็นชื่อนี้)</label>
         <input id="marker-name-input" type="text" maxlength="80" placeholder="เช่น จุดรวมพล, ถังหมักที่ 1" class="marker-input">
         <label class="marker-field-label">สีของจุด — กดสีด่วน หรือลากเลือกเองในจานสี</label>

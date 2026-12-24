@@ -4,7 +4,7 @@
    รองรับอยู่แล้ว จึงไม่ต้องเปลี่ยนเอนจิ้นหรือ export ใหม่
 
    สามอย่างที่ต้องมีตามหลักการ VR บนเว็บ:
-     1. ปุ่มเข้าโหมด VR              -> ปุ่มลอยมุมขวาบน ขึ้นเฉพาะเครื่องที่รองรับจริง
+     1. ทางเข้าโหมด VR              -> ตรวจเจอแว่นแล้วปุ่ม "เริ่มสำรวจ" พาเข้า VR เลย ไม่มีปุ่มแยก
      2. เรนเดอร์สองตา (stereoscopic) -> renderer.xr.enabled + setAnimationLoop
      3. คอนโทรลเลอร์                 -> ซ้ายเดิน ขวาหันตัว ไกดูข้อมูล ปุ่มบีบวาร์ป
         แว่นใส่มือถือ (ไม่มีคอนโทรลเลอร์) -> แตะค้างเดินหน้า แตะสั้นดูข้อมูล
@@ -59,13 +59,10 @@ window.AecVR = (function () {
         padding:9px 12px;border-radius:9px;background:rgba(4,7,12,.9);border:1px solid var(--border,#1c2531);
         color:var(--text-1,#9aa7b8);font-size:10.5px;line-height:1.65;}
       #vr-hint.on{display:block;}
-      #lobby-vr{display:none;width:100%;margin-top:9px;min-height:44px;padding:11px;border-radius:10px;cursor:pointer;
-        font-family:inherit;font-size:14px;font-weight:700;background:transparent;color:#7DB2FB;border:1.5px solid #2F74D0;}
-      #lobby-vr.on{display:block;}
-      #lobby-vr:hover{background:rgba(47,116,208,.14);}
-      /* โลกยังโหลดไม่เสร็จ = รอเหมือนปุ่มเริ่มสำรวจ */
-      #lobby-vr:disabled,#lobby-start:disabled ~ #lobby-vr{opacity:.55;cursor:default;}
-      html.aec-light #lobby-vr{color:#1F63BE;border-color:#1F63BE;}
+      #lobby-flat{display:none;margin-top:10px;min-height:40px;padding:0 10px;border:0;background:none;cursor:pointer;
+        font-family:inherit;font-size:12.5px;font-weight:600;color:#7DB2FB;text-decoration:underline;text-underline-offset:3px;}
+      #lobby-flat.on{display:block;}
+      html.aec-light #lobby-flat{color:#174E99;}
     `;
     document.head.appendChild(s);
   }
@@ -85,17 +82,21 @@ window.AecVR = (function () {
     host.appendChild(hint);
     btn.addEventListener('click', toggle);
 
-    // หน้าเริ่ม (ล็อบบี้) บังปุ่มมุมขวาอยู่ คนใส่แว่นจึงต้องมีปุ่ม VR ในหน้าเริ่มด้วย
-    const start = document.getElementById('lobby-start');
-    if (start) {
-      const lb = document.createElement('button');
-      lb.id = 'lobby-vr';
-      lb.type = 'button';
-      lb.textContent = 'เข้าแบบ VR (ใส่แว่น)';
-      start.insertAdjacentElement('afterend', lb);
-      lb.addEventListener('click', toggle);
+    // เจอแว่น -> ปุ่ม "เริ่มสำรวจ" เข้า VR ให้เลย เหลือลิงก์เล็กไว้เผื่ออยากดูบนจอธรรมดา
+    // (เบราว์เซอร์บังคับให้ต้องกดหนึ่งครั้งก่อนเข้า VR เสมอ เข้าเองตอนเปิดหน้าไม่ได้)
+    const foot = document.getElementById('lobby-status');
+    if (foot) {
+      const flat = document.createElement('button');
+      flat.id = 'lobby-flat';
+      flat.type = 'button';
+      flat.textContent = 'เข้าแบบจอธรรมดา';
+      foot.insertAdjacentElement('afterend', flat);
+      flat.addEventListener('click', () => {
+        if (!document.getElementById('lobby-start')?.disabled) startWorld({ flat: true });
+      });
     }
 
+    // ปุ่มมุมขวาเหลือไว้เฉพาะ Digital Twin ซึ่งไม่มีหน้าเริ่มให้กด
     // ปุ่มโผล่เฉพาะเครื่องที่เข้าโหมด VR ได้จริงเท่านั้น
     // บนคอมทั่วไปที่ไม่มีแว่น ปุ่มนี้ไม่มีประโยชน์อะไรเลย มีแต่เกะกะมุมจอ
     //
@@ -111,6 +112,18 @@ window.AecVR = (function () {
     }
   }
 
+  // มือถือ Android ตอบว่า "รองรับ VR" ด้วย (แบบสอดในกล่องกระดาษ) ถ้าเชื่อตามนั้นคนใช้มือถือจะถูกพาเข้า VR หมด
+  // จึงนับเฉพาะเบราว์เซอร์ในแว่น กับคอมที่ต่อแว่นอยู่ — อยากใช้มือถือใส่แว่นให้เปิดด้วย ?vr=1
+  function isHeadsetDevice() {
+    let q = location.search;
+    try { q += window.top.location.search; } catch (e) { /* ฝังข้ามโดเมน */ }
+    if (/[?&]vr=1/.test(q)) return true;
+    const ua = navigator.userAgent;
+    if (/OculusBrowser|Quest|Pico|Wolvic|Firefox Reality|VIVE|VR Browser|Mobile VR/i.test(ua)) return true;
+    if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return false;
+    return !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);   // มือถือที่เปิด "เว็บไซต์เดสก์ท็อป"
+  }
+
   // ตรวจว่าเครื่องนี้เข้า VR ได้ไหม แล้วปรับข้อความบนปุ่มให้ตรงความจริง
   let vrSupported = null;      // null = ยังไม่รู้ผล
   function refreshSupport() {
@@ -118,11 +131,11 @@ window.AecVR = (function () {
     const show = yes => {
       vrSupported = !!yes;
       // ไม่รองรับ = ไม่ต้องมีปุ่ม
-      if (btn) btn.classList.toggle('on', vrSupported);
-      document.getElementById('lobby-vr')?.classList.toggle('on', vrSupported);
+      if (btn) btn.classList.toggle('on', vrSupported && typeof VIEWER_MODE !== 'undefined' && VIEWER_MODE);
+      document.getElementById('lobby-flat')?.classList.toggle('on', vrSupported);
       return vrSupported;
     };
-    if (!navigator.xr || !navigator.xr.isSessionSupported) return Promise.resolve(show(false));
+    if (!navigator.xr || !navigator.xr.isSessionSupported || !isHeadsetDevice()) return Promise.resolve(show(false));
     return navigator.xr.isSessionSupported('immersive-vr').then(show).catch(() => show(false));
   }
 
@@ -579,12 +592,14 @@ window.AecVR = (function () {
 
   // ---------- เข้า/ออกโหมด VR ----------
   let entering = false;
+  let startedFromLobby = false;   // ถอดแว่น/ออกจาก VR แล้วกลับไปหน้าเริ่ม กดเริ่มสำรวจอีกครั้งก็เข้า VR ใหม่ได้
   async function enter() {
     if (entering || session) return;
     entering = true;
-    const lobbyBtn = document.getElementById('lobby-vr');
+    const fromLobby = typeof lobbyActive !== 'undefined' && lobbyActive;
+    const lobbyBtn = fromLobby ? document.getElementById('lobby-start') : null;
     if (lobbyBtn) lobbyBtn.disabled = true;
-    let s = null;
+    let s = null, failed = false;
     const btn = document.getElementById('vr-enter');
     if (btn) btn.classList.add('busy');
     try {
@@ -606,7 +621,8 @@ window.AecVR = (function () {
       session = s;
 
       // กดจากหน้าเริ่ม: ตั้งชื่อเล่น ปิดหน้าเริ่ม ไม่ต้องขอเต็มจอ
-      if (typeof lobbyActive !== 'undefined' && lobbyActive && typeof leaveLobby === 'function') {
+      startedFromLobby = fromLobby;
+      if (fromLobby && typeof leaveLobby === 'function') {
         const nick = (document.getElementById('lobby-nickname')?.value || '').trim().slice(0, 20);
         if (nick && typeof mpSocket !== 'undefined' && mpSocket && mpSocket.connected) mpSocket.emit('set_nickname', nick);
         if (nick && typeof supabaseClient !== 'undefined') {
@@ -632,10 +648,13 @@ window.AecVR = (function () {
       if (s) { try { await s.end(); } catch (e) { /* ปิดไปแล้ว */ } }   // ปิดค้างไว้จะกดเข้าใหม่ไม่ได้
       console.warn('[VR] เข้าโหมด VR ไม่สำเร็จ:', err);
       say('เข้าโหมด VR ไม่สำเร็จ: ' + (err && err.message ? err.message : 'ไม่ทราบสาเหตุ'), '#ef4444');
+      if (!s) renderer.xr.enabled = false;
+      failed = true;
     } finally {
       entering = false;
       if (lobbyBtn) lobbyBtn.disabled = false;
     }
+    if (failed && fromLobby && lobbyActive) startWorld({ flat: true });   // แว่นไม่พร้อม -> เข้าแบบจอธรรมดาให้เลย
   }
 
   function onEnded() {
@@ -660,7 +679,12 @@ window.AecVR = (function () {
     if (typeof setTourChrome === 'function') setTourChrome();
     if (typeof animate === 'function') animate();     // กลับไปวาดด้วย requestAnimationFrame ตามเดิม
     say('ออกจากโหมด VR แล้ว', '#94a3b8');
+    if (startedFromLobby && typeof returnToLobby === 'function') returnToLobby();
+    startedFromLobby = false;
   }
+
+  // startWorld() ถามก่อนเริ่ม: ปุ่ม "เริ่มสำรวจ" ควรเข้า VR ไหม
+  const takesStart = () => ready && !session && !entering && vrSupported === true;
 
   async function toggle() {
     if (session) { session.end().catch(() => {}); return; }
@@ -684,5 +708,5 @@ window.AecVR = (function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
-  return { init, enter, toggle, update, showPartInfo, hideWristPanel, isActive: () => !!session };
+  return { init, takesStart, enter, toggle, update, showPartInfo, hideWristPanel, isActive: () => !!session };
 })();

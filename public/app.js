@@ -890,11 +890,20 @@ function togglePanelElement(elementId) {
     if (el) el.style.display = (el.style.display === 'none') ? 'block' : 'none';
 }
 
+let joystickManager = null;
+let stickHeld = false;   // นิ้วอยู่บนจอยสติ๊ก (touch-world.js ใช้ตัดสินว่าอีกนิ้วคือการหันกล้อง)
 function initMobileJoystick() {
     const zone = $('mobile-joystick-zone');
     if (!zone || typeof nipplejs === 'undefined') return;
+    if (joystickManager) {   // สร้างใหม่ตอนหมุนจอ: ทิ้งตัวเก่าให้หมด ไม่งั้น listener ซ้อนกันและตัวละครเดินค้าง
+        joystickManager.destroy();
+        joystickManager = null;
+        if (stickHeld) { stickHeld = false; moveStatus.forward = moveStatus.backward = moveStatus.left = moveStatus.right = false; }
+    }
     zone.innerHTML = '';
-    const manager = nipplejs.create({ zone, mode: 'static', position: { left: '50%', top: '50%' }, color: '#3b82f6', size: 100 });
+    if (!zone.offsetWidth) return;   // ยังซ่อนอยู่ วัดตำแหน่งไม่ได้ — จะถูกเรียกอีกครั้งตอนเข้าโลก
+    const manager = joystickManager = nipplejs.create({ zone, mode: 'static', position: { left: '50%', top: '50%' }, color: '#2F74D0', size: 110 });
+    manager.on('start', () => { stickHeld = true; });
     manager.on('move', (evt, data) => {
         if (!data.vector) return;
         cancelAutoWalk();
@@ -904,11 +913,10 @@ function initMobileJoystick() {
         moveStatus.left = turn < -threshold;
         moveStatus.right = turn > threshold;
     });
-    manager.on('end', () => { moveStatus.forward = moveStatus.backward = moveStatus.left = moveStatus.right = false; });
+    manager.on('end', () => { stickHeld = false; moveStatus.forward = moveStatus.backward = moveStatus.left = moveStatus.right = false; });
 }
 window.addEventListener('DOMContentLoaded', () => {
     initMobileJoystick();
-    injectMobileCloseButtons();
 });
 window.addEventListener('resize', () => setTimeout(initMobileJoystick, 200));
 
@@ -917,18 +925,6 @@ $('btn-mobile-interact')?.addEventListener('touchstart', (e) => {
     e.preventDefault();
     interactNearestMesh();
 });
-
-function injectMobileCloseButtons() {
-    document.querySelectorAll('.panel').forEach(panel => {
-        if (panel.querySelector('.mobile-close-panel-btn')) return;
-        const btn = document.createElement('button');
-        btn.className = 'mobile-close-panel-btn';
-        btn.innerHTML = '✕';
-        btn.title = 'ปิดหน้าต่าง';
-        btn.addEventListener('click', (e) => { e.stopPropagation(); panel.style.display = 'none'; });
-        panel.appendChild(btn);
-    });
-}
 
 // ============================================================
 // 5. MODEL LOADING — factory model (local upload → Supabase, or cloud URL)
@@ -1723,7 +1719,10 @@ function updateWalkArrowHud(dist, angleDiff) {
 
 // ชี้ (คลิกเมาส์ / แตะจอ) — แยกจาก drag กล้อง โดยเช็คระยะขยับของ pointer
 let pointerDownPos = null, pointerDownTime = 0;
-renderer.domElement.addEventListener('pointerdown', (e) => { pointerDownPos = { x: e.clientX, y: e.clientY }; pointerDownTime = Date.now(); });
+renderer.domElement.addEventListener('pointerdown', (e) => {
+    pointerDownPos = { x: e.clientX, y: e.clientY }; pointerDownTime = Date.now();
+    if (markerMove) markerMove.dragged = false;
+});
 renderer.domElement.addEventListener('pointerup', (e) => {
     if (!pointerDownPos) return;
     const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
@@ -1731,6 +1730,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     pointerDownPos = null;
     if (moved > 6 || elapsed > 600) return; // ถือว่าเป็นการลากกล้อง ไม่ใช่การชี้เลือก
 
+    if (markerMove) { handleMarkerMoveClick(e); return; } // กำลังย้ายจุด: แตะตรงไหน = จุดไปอยู่ตรงนั้น
     if (measureMode) { handleMeasureClick(e); return; } // โหมดวัดระยะ: คลิก = ปักหมุด ไม่ใช่เลือกชิ้นส่วน
     if (radiusPickActive) { handleRadiusPickClick(e); return; }  // กำลังคลิกกำหนดรัศมีให้จุดที่แก้ไขอยู่
     if (markerPlaceMode) { handleMarkerPlaceClick(e); return; }  // โหมดคลิกวางจุด: คลิก = วางจุดตรงนั้น
@@ -2374,6 +2374,7 @@ function removeMarkerVisual(id) {
 function rebuildMarkers() {
     [...markerObjects.keys()].forEach(removeMarkerVisual);
     Object.values(markerStore).forEach(addMarkerVisual);
+    if (markerMove) { removeMarkerVisual(markerMove.m.id); addMarkerVisual(markerMove.m); }   // โมเดลเพิ่งโหลดเสร็จระหว่างย้ายจุด
 }
 
 // REQ 7 — ประกาศในแชทว่าใครเข้า/ออกเขตไหน
@@ -2393,11 +2394,16 @@ function updateMarkers() {
     // จุดฉุกเฉินเต้นแรงและเร็วกว่าจุดปกติ — มองปราดเดียวต้องแยกออกจากจุดอื่นทันที
     const sos = 1 + Math.sin(Date.now() * 0.008) * 0.3;
     markerObjects.forEach((o, id) => {
+        const moving = !!markerMove && markerMove.m.id === id;
         const p = o.emergency ? sos : pulse;
         o.badge.scale.set(0.85 * o.size * p, 0.85 * o.size * p, 1);
         o.badge.position.y = o.y + (1.7 + bob) * o.size; // ลอยขึ้นลงเบาๆ ให้สังเกตเห็นง่าย
         const d = Math.hypot(pos.x - o.x, pos.z - o.z);
-        o.label.visible = d <= range;
+        o.label.visible = moving || d <= range;
+        if (moving) {   // ยังไม่ได้บันทึก: เห็นเขตไว้เล็ง แต่ไม่นับว่ามีคนเข้า/ออกหรือดูจุดนี้แล้ว
+            if (o.zone) o.zone.visible = true;
+            return;
+        }
         // ภารกิจผู้เยี่ยมชม: ตัวละครเดินมาถึงระยะเห็นชื่อจุด = นับว่า "ดูแล้ว" (เก็บในเครื่อง ไม่ส่งผ่าน socket)
         if (avatarModel && !o.emergency && d <= range) missionReached.add(id);
 
@@ -2521,6 +2527,7 @@ function setMarkerPlaceMode(mode) {
     if (mode && PLACE_MODE_HINT[mode]) {
         const [who, text] = PLACE_MODE_HINT[mode];
         mpAppendChat({ name: who, color: mode === 'sos' ? '#ef4444' : '#22d3ee', text });
+        window.AecMobile?.hint('แตะในฉากตรงที่ต้องการวางจุด');
     }
 }
 window.toggleMarkerPlaceMode = function () { setMarkerPlaceMode(markerPlaceMode === 'point' ? null : 'point'); };
@@ -2566,6 +2573,7 @@ window.startRadiusPick = function () {
     radiusPickActive = true;
     $('marker-editor-overlay').style.display = 'none';
     renderer.domElement.style.cursor = 'crosshair';
+    window.AecMobile?.hint('แตะตรงขอบเขตที่ต้องการ');
     mpAppendChat({ name: '🛟 ระยะปลอดภัย', color: '#22d3ee', text: 'คลิกจุดที่ต้องการให้เป็น "ขอบเขต" — ระยะจากจุดศูนย์กลางถึงตรงนั้นจะกลายเป็นรัศมี' });
 };
 function handleRadiusPickClick(e) {
@@ -2655,6 +2663,18 @@ window.pickMarkerColor = function (hex) {
     if (markerWheel) markerWheel.setHex(hex);
 };
 
+// ค่าทั้งหมดในหน้าต่างแก้ไข ประกอบเป็นข้อมูลจุดหนึ่งจุด
+function markerFromEditor() {
+    return {
+        id: markerEditorTarget.id,
+        name: ($('marker-name-input').value || '').trim() || 'จุดที่ทำเครื่องหมาย',
+        color: markerEditorColor,
+        x: markerEditorTarget.x, y: markerEditorTarget.y, z: markerEditorTarget.z,
+        shape: markerEditorShape, size: markerEditorSize, radius: markerEditorRadius,
+        emergency: markerEditorEmergency
+    };
+}
+
 window.closeMarkerEditor = function () {
     const o = $('marker-editor-overlay');
     if (o) o.style.display = 'none';
@@ -2663,13 +2683,7 @@ window.closeMarkerEditor = function () {
 
 window.saveActiveMarker = function () {
     if (!markerEditorTarget) return;
-    const name = ($('marker-name-input').value || '').trim() || 'จุดที่ทำเครื่องหมาย';
-    const m = {
-        id: markerEditorTarget.id, name, color: markerEditorColor,
-        x: markerEditorTarget.x, y: markerEditorTarget.y, z: markerEditorTarget.z,
-        shape: markerEditorShape, size: markerEditorSize, radius: markerEditorRadius,
-        emergency: markerEditorEmergency
-    };
+    const m = markerFromEditor();
     // วาดให้เห็นทันทีโดยไม่รอ server ตอบ (ถ้าเน็ตช้าจะได้ไม่รู้สึกว่ากดแล้วไม่มีอะไรเกิดขึ้น)
     markerStore[m.id] = m;
     removeMarkerVisual(m.id);
@@ -2678,9 +2692,149 @@ window.saveActiveMarker = function () {
     const zoneNote = m.radius > 0
         ? ` — เขตปลอดภัยรัศมี ${m.radius.toFixed(1)} ม. เส้นรอบรูป ${zonePerimeter(m.shape, m.radius).toFixed(1)} ม. (ดูวงได้ในมุมมอง Top View)`
         : '';
-    mpAppendChat({ name: '📍 ระบบ', color: '#22d3ee', text: `ปักจุด "${name}" แล้ว${zoneNote}` });
+    mpAppendChat({ name: '📍 ระบบ', color: '#22d3ee', text: `ปักจุด "${m.name}" แล้ว${zoneNote}` });
     closeMarkerEditor();
 };
+
+// ---------- ย้ายจุด — ลูกศรแบบเดียวกับตอนย้ายโมเดล ----------
+// ลากลูกศร หรือแตะตำแหน่งใหม่ในฉากก็ได้ ยังไม่ส่งให้คนอื่นจนกว่าจะกดบันทึก
+let markerMove = null;   // { m: ข้อมูลจุดฉบับที่กำลังย้าย, fromEditor, dragged, camera }
+let markerGizmo = null, markerProxy = null;
+
+const markerIsCalling = id => !!activeEmergency && activeEmergency.markerId === id;
+
+window.startMarkerMove = function (id) {
+    if (!canEditData() || markerMove || lobbyActive || typeof THREE.TransformControls === 'undefined') return;
+    const fromEditor = !!markerEditorTarget;
+    const m = fromEditor ? markerFromEditor() : { ...markerStore[id] };
+    if (!m.id) return;
+    if (markerIsCalling(m.id)) {   // ทุกคนกำลังเดินไปพิกัดเดิมอยู่ ย้ายตอนนี้จะพาไปผิดที่
+        window.AecHud?.toast('กำลังเรียกรวมพลที่จุดนี้ ยกเลิกการเรียกก่อนจึงย้ายได้', { kind: 'warn' });
+        return;
+    }
+    if (measureMode) toggleMeasureMode();
+    if (markerPlaceMode) setMarkerPlaceMode(null);
+    cancelAutoWalk();
+    $('marker-editor-overlay').style.display = 'none';
+
+    m.size = markerSize(m);
+    markerMove = { m, fromEditor, dragged: false, camera: null };
+    removeMarkerVisual(m.id);
+    addMarkerVisual(m);
+
+    if (!markerGizmo) {
+        markerProxy = new THREE.Object3D();
+        scene.add(markerProxy);
+        markerGizmo = new THREE.TransformControls(camera, renderer.domElement);
+        markerGizmo.setSize(QUALITY === 'low' ? 1.25 : 0.95);   // จอสัมผัส: ลูกศรใหญ่ขึ้นให้นิ้วจับได้
+        markerGizmo.addEventListener('dragging-changed', e => {
+            if (e.value && markerMove) markerMove.dragged = true;
+            controls.enabled = !e.value && controlsShouldBeEnabled();
+        });
+        markerGizmo.addEventListener('objectChange', () => {
+            if (markerMove) placeMovingMarker(markerProxy.position);
+        });
+        scene.add(markerGizmo);
+    }
+    markerProxy.position.set(m.x, m.y, m.z);
+    refreshGizmoAttachment();        // ซ่อนลูกศรของโมเดลไว้ก่อน ไม่ให้มีสองชุดซ้อนกัน
+    markerGizmo.attach(markerProxy);
+    markerGizmo.enabled = true;
+    frameMovingMarker();
+    placeMovingMarker(markerProxy.position);
+    $('marker-move-bar')?.classList.add('on');
+};
+
+// กล้องปกติตามตัวละคร จุดที่อยู่ไกลจึงอาจอยู่นอกจอ -> ปลดกล้องแล้วบินไปหาจุด จบแล้วคืนมุมเดิม
+function frameMovingMarker() {
+    const m = markerMove.m;
+    markerMove.camera = { view: viewMode, free: isFreeLook };
+    if (viewMode === 'top') {
+        const p = new THREE.Vector3(m.x, m.y, m.z).project(camera);
+        if (Math.abs(p.x) < 0.8 && Math.abs(p.y) < 0.8) return;   // เห็นอยู่แล้ว มุมบนเล็งง่ายที่สุด
+    }
+    if (viewMode !== 'third') setViewMode('third');
+    isFreeLook = true;
+    controls.enabled = true;
+    const span = Math.max(9 * m.size, markerRadius(m) * 1.4, 9);
+    const dir = camera.position.clone().sub(controls.target);
+    dir.y = 0;
+    if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1);
+    dir.normalize();
+    const target = new THREE.Vector3(m.x, m.y + m.size, m.z);
+    cameraFlyTo(target.clone().addScaledVector(dir, span).add(new THREE.Vector3(0, span * 0.75, 0)), target);
+}
+
+function placeMovingMarker(p) {
+    const m = markerMove.m, o = markerObjects.get(m.id);
+    m.x = p.x; m.y = p.y; m.z = p.z;
+    if (o) {
+        o.x = m.x; o.y = m.y; o.z = m.z;
+        o.badge.position.set(m.x, m.y + 1.7 * o.size, m.z);
+        o.label.position.set(m.x, m.y + 2.9 * o.size, m.z);
+        if (o.zone) o.zone.position.set(m.x, m.y + 0.05, m.z);
+        if (o.perimLabel) o.perimLabel.position.set(m.x, m.y + 0.6, m.z + o.radius);
+    }
+    const out = $('marker-move-pos');
+    if (out) out.textContent = `X ${m.x.toFixed(1)}  Y ${m.y.toFixed(1)}  Z ${m.z.toFixed(1)}`;
+}
+
+function handleMarkerMoveClick(e) {
+    if (markerMove.dragged) { markerMove.dragged = false; return; }   // เพิ่งปล่อยลูกศร ไม่ใช่การแตะเลือกที่ใหม่
+    const pt = pickWorldPoint(e);
+    if (!pt) return;
+    markerProxy.position.copy(pt);
+    placeMovingMarker(pt);
+}
+
+// เก็บลูกศรและคืนกล้อง (ใช้ทั้งบันทึก ยกเลิก และตอนจุดถูกคนอื่นลบไป)
+function endMarkerMove() {
+    const { camera: cam } = markerMove;
+    markerMove = null;
+    markerGizmo.enabled = false;
+    markerGizmo.detach();
+    $('marker-move-bar')?.classList.remove('on');
+    if (cameraFlyAbort) cameraFlyAbort();
+    isFreeLook = cam.free;
+    if (!lobbyActive) {
+        if (viewMode !== cam.view) setViewMode(cam.view);
+        else if (!cam.free) resetCameraToAvatar();
+        controls.enabled = controlsShouldBeEnabled();
+    }
+    refreshGizmoAttachment();
+}
+
+window.saveMarkerMove = function () {
+    if (!markerMove) return;
+    const m = markerMove.m;
+    endMarkerMove();
+    markerEditorTarget = null;
+    markerStore[m.id] = m;
+    removeMarkerVisual(m.id);
+    addMarkerVisual(m);
+    if (mpSocket && mpSocket.connected) mpSocket.emit('marker_set', m);
+    window.AecHud?.toast(`ย้าย "${m.name}" แล้ว`, { kind: 'success' });
+};
+
+window.cancelMarkerMove = function () {
+    if (!markerMove) return;
+    const { m, fromEditor } = markerMove;
+    endMarkerMove();
+    removeMarkerVisual(m.id);
+    if (markerStore[m.id]) addMarkerVisual(markerStore[m.id]);
+    if (fromEditor && markerEditorTarget && !lobbyActive) $('marker-editor-overlay').style.display = 'flex';   // ค่าที่กรอกค้างไว้ยังอยู่
+    else markerEditorTarget = null;
+};
+
+// จุดที่กำลังย้ายถูกคนอื่นลบไประหว่างนั้น
+function markerMoveLost(id) {
+    if (!markerMove || (id && markerMove.m.id !== id)) return;
+    const gone = markerMove.m.id;
+    endMarkerMove();
+    markerEditorTarget = null;
+    removeMarkerVisual(gone);
+    window.AecHud?.toast('จุดนี้ถูกลบไปแล้ว', { kind: 'warn' });
+}
 
 // ลบจุดที่ปักไว้ทั้งหมด — ใช้ตอนเปลี่ยนโมเดลแล้วจุดของโมเดลเดิมค้างอยู่
 // ทุกคนกดได้ (จุดเป็นของส่วนรวมเหมือนกัน) แต่ถามยืนยันก่อนเพราะกู้คืนไม่ได้
@@ -2713,6 +2867,7 @@ $('marker-editor-overlay')?.addEventListener('click', function (e) { if (e.targe
 // 9.3 รายการจุดที่ปักไว้ (คอลัมน์ขวา) — ค้นหาชื่อจุด เดินไปหา แก้ไข หรือลบทีละจุด
 // เดิมลบได้แค่ "ล้างทั้งหมด" ซึ่งแรงเกินไปเวลาปักผิดแค่จุดเดียว
 // ============================================================
+const MOVE_ICON = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg>';
 const SHAPE_GLYPH = { circle: '⬤', square: '■', triangle: '▲' };
 let markerListFilter = '';
 // ชื่อจุดมาจากผู้ใช้คนอื่น ห้ามยัดเข้า innerHTML ดิบๆ
@@ -2757,7 +2912,8 @@ function renderMarkerList() {
             <div class="mk-actions">
                 <button class="mk-btn go" data-act="go" title="ให้ตัวละครเดินไปที่จุดนี้">🚶 เดินไป</button>
                 <button class="mk-btn" data-act="warp" title="ย้ายตัวละครมาที่จุดนี้ทันที">⚡ วาร์ป</button>
-                ${editors ? `<button class="mk-btn edit" data-act="edit" title="แก้ชื่อ/สี/รูปทรง/รัศมี">✏️ แก้ไข</button>
+                ${editors ? `<button class="mk-btn edit" data-act="move" title="เลื่อนจุดนี้ไปตำแหน่งใหม่">${MOVE_ICON} ย้าย</button>
+                <button class="mk-btn edit" data-act="edit" title="แก้ชื่อ/สี/รูปทรง/รัศมี">✏️ แก้ไข</button>
                 <button class="mk-btn del" data-act="del" title="ลบเฉพาะจุดนี้">🗑️ ลบ</button>
                 ${m.emergency ? '<button class="mk-btn sos" data-act="sos" title="สั่งให้ทุกคนเดินมาที่จุดนี้">🚨 เรียกรวมพล</button>' : ''}` : ''}
             </div>
@@ -2773,7 +2929,7 @@ $('marker-list-container')?.addEventListener('click', e => {
     const item = e.target.closest('.mk-item');
     if (!btn || !item) return;
     const id = item.dataset.id;
-    ({ go: walkToMarker, warp: warpToMarker, edit: editMarkerById, del: deleteMarkerById, sos: callEmergency })[btn.dataset.act]?.(id);
+    ({ go: walkToMarker, warp: warpToMarker, move: startMarkerMove, edit: editMarkerById, del: deleteMarkerById, sos: callEmergency })[btn.dataset.act]?.(id);
 });
 
 $('marker-filter')?.addEventListener('input', function () {
@@ -3040,6 +3196,7 @@ window.toggleMeasureMode = function () {
     if (measureMode && markerPlaceMode) setMarkerPlaceMode(null); // สองโหมดนี้แย่งคลิกกัน เปิดได้ทีละอย่าง
     if (!measureMode) clearMeasurement();
     ['hud-measure', 'btn-measure-panel'].forEach(id => { const b = $(id); if (b) b.classList.toggle('measure-on', measureMode); });
+    if (measureMode) window.AecMobile?.hint('แตะจุดที่ 1 แล้วแตะจุดที่ 2');
     mpAppendChat({
         name: '📏 ระบบ', color: '#38bdf8',
         text: measureMode ? 'โหมดวัดระยะ: คลิกจุดที่ 1 แล้วคลิกจุดที่ 2 บนโมเดลหรือพื้น (ทุกคนในห้องเห็นเส้นวัดด้วย — กดปุ่มซ้ำเพื่อออก)' : 'ปิดโหมดวัดระยะแล้ว'
@@ -3233,7 +3390,7 @@ window.setGizmoMode = function (mode) {
 };
 function refreshGizmoAttachment() {
     if (!transformGizmo) return;
-    const canEdit = isAdmin && !modelLocked && !!factoryModel;
+    const canEdit = isAdmin && !modelLocked && !!factoryModel && !markerMove;
     if (canEdit) {
         transformGizmo.attach(factoryModel);
         transformGizmo.enabled = true;
@@ -3377,7 +3534,11 @@ function mpAppendChat(msg, opts) {
     if (overlay && overlay.style.display === 'none') {
         chatUnread++;
         updateChatUnreadBadge();
-        if (opts && opts.fromPerson) maybeAutoOpenChat();
+        if (opts && opts.fromPerson) {
+            // มือถือ: หน้าต่างแชทจะทับจอยสติ๊กกลางทาง จึงบอกเป็นข้อความสั้นแทน (จุดแดงบนปุ่มเมนูยังอยู่)
+            if (window.AecMobile && window.AecMobile.isPhone()) window.AecMobile.hint(msg.name + ': ' + msg.text);
+            else maybeAutoOpenChat();
+        }
     }
 }
 // ชื่อผู้เล่นล็อกตามบัญชีที่ล็อกอิน — ไม่มี setMyName/set_name อีกต่อไป
@@ -3472,12 +3633,14 @@ async function initMultiplayer() {
     mpSocket.on('marker_updated', m => {
         if (!m || !m.id) return;
         markerStore[m.id] = m;
+        if (markerMove && markerMove.m.id === m.id) return;   // เรากำลังย้ายจุดนี้อยู่ อย่าดึงกลับกลางคัน
         removeMarkerVisual(m.id);
         addMarkerVisual(m);
     });
     mpSocket.on('marker_removed', ({ id }) => {
         if (!id) return;
         delete markerStore[id];
+        markerMoveLost(id);
         removeMarkerVisual(id);
     });
     // server ปฏิเสธเพราะไม่มีสิทธิ์ — บอกผู้ใช้ตรงๆ ดีกว่าปล่อยให้กดแล้วเงียบ
@@ -3488,6 +3651,7 @@ async function initMultiplayer() {
 
     mpSocket.on('markers_cleared', () => {
         Object.keys(markerStore).forEach(id => delete markerStore[id]);
+        markerMoveLost();
         [...markerObjects.keys()].forEach(removeMarkerVisual);
     });
 
@@ -4799,11 +4963,13 @@ function leaveLobby() {
     const lobby = $('world-lobby');
     if (lobby) {
         lobby.classList.add('lobby-hidden');
-        setTimeout(() => { lobby.style.display = 'none'; }, 600);
+        setTimeout(() => { if (!lobbyActive) lobby.style.display = 'none'; }, 600);   // กดออกเร็วกว่านี้ หน้าเริ่มต้องไม่หายตาม
     }
 }
 
-async function startWorld() {
+async function startWorld(opts) {
+    // เปิดจากแว่น VR: ปุ่มเดียวกันนี้พาเข้า VR เลย (เข้าไม่ได้ vr-mode.js จะเรียกกลับมาแบบ flat)
+    if (!(opts && opts.flat) && window.AecVR && window.AecVR.takesStart()) { window.AecVR.enter(); return; }
     const btn = $('lobby-start');
     if (btn) btn.disabled = true;
     const nick = ($('lobby-nickname')?.value || '').trim().slice(0, 20);
@@ -4826,6 +4992,7 @@ async function startWorld() {
     // เข้าเต็มจอ — ต้องขอในจังหวะที่ยังนับเป็นการกดของผู้ใช้อยู่ (เรียกจากตัวจัดการคลิกนี้)
     // ถ้าถูกปฏิเสธ (นโยบายเบราว์เซอร์/iframe ไม่อนุญาต) ก็ยังเดินชมได้ตามปกติ แค่ไม่เต็มจอ
     tourMode = true;
+    tourWasFullscreen = false;
     try {
         await requestTourFullscreen();
         const locked = await lockEscapeKey();
@@ -4848,6 +5015,7 @@ async function startWorld() {
 // การกดของผู้ใช้เท่านั้น สั่งเองไม่ได้ — เราจึงทำได้แค่ "รู้ว่าหลุดออกมาแล้ว"
 // แล้วถามต่อว่าจะกลับเข้าไปดูต่อ หรือไปทำแบบทดสอบเลย
 // ============================================================
+let tourWasFullscreen = false;           // รอบนี้เคยเต็มจอจริงไหม (iPhone เข้าเต็มจอไม่ได้ จะถามว่า "ออกแล้ว" ก็ไม่ถูก)
 let tourMode = false;                    // อยู่ในรอบเยี่ยมชมที่เริ่มจากปุ่ม start หรือยัง
 const QUIZ_AFTER_TOUR = 'PublicKnowledge.html?phase=post';
 
@@ -4929,7 +5097,7 @@ window.addEventListener('message', e => {
         hostFullscreen = !!e.data.fullscreen;
         escapeLocked = !!e.data.escapeLocked;
         setTourChrome();
-        if (tourMode && !hostFullscreen) $('tour-left-fs')?.classList.add('on');
+        if (tourMode && tourWasFullscreen && !hostFullscreen) $('tour-left-fs')?.classList.add('on');
     } else if (e.data.type === 'aec_tour_esc') {
         nudgeExitButton();
     }
@@ -4942,7 +5110,14 @@ function setTourChrome() {
     const btn = $('tour-exit');
     if (!btn) return;
     const fs = isFullscreen();
-    btn.classList.toggle('on', !lobbyActive && !VIEWER_MODE);
+    if (fs) tourWasFullscreen = true;
+    const playing = !lobbyActive && !VIEWER_MODE;
+    btn.classList.toggle('on', playing);
+    if (document.documentElement.classList.contains('aec-playing') !== playing) {
+        document.documentElement.classList.toggle('aec-playing', playing);
+        setTimeout(initMobileJoystick, 0);          // จอยเพิ่งโผล่/ถูกซ่อน
+        if (inHostFrame) window.parent.postMessage({ type: 'aec_world_state', playing }, location.origin);   // มือถือ: หน้าแม่เก็บเมนูให้ฉากเต็มจอ
+    }
     const label = fs ? 'จบการเยี่ยมชม' : 'กลับหน้าเริ่ม';
     const span = btn.querySelector('span');
     if (span && span.textContent !== label) span.textContent = label;
@@ -4962,6 +5137,8 @@ function returnToLobby() {
     dismissTourPrompt();
     if (window.AecQuiz && window.AecQuiz.isOpen()) window.AecQuiz.close();
     lobbyActive = true;
+    window.cancelMarkerMove();
+    window.closeMarkerEditor();
     controls.enabled = false;           // ให้กล้องกลับไปวนชมแผนที่
     const lobby = $('world-lobby');
     if (lobby) {
@@ -5014,10 +5191,10 @@ window.exitTourToQuiz = async function () {
         if (!isFullscreen()) unlockEscapeKey();   // หลุดออกจากเต็มจอด้วยวิธีใดก็ตาม -> คืนปุ่ม Esc ให้ระบบ
         setTourChrome();
         // หลุดออกจากเต็มจอเองระหว่างยังอยู่ในรอบเยี่ยมชม -> ถามว่าจะทำอะไรต่อ
-        if (tourMode && !isFullscreen()) $('tour-left-fs')?.classList.add('on');
+        if (tourMode && tourWasFullscreen && !isFullscreen()) $('tour-left-fs')?.classList.add('on');
     }));
 
-$('lobby-start')?.addEventListener('click', startWorld);
+$('lobby-start')?.addEventListener('click', () => startWorld());
 $('lobby-nickname')?.addEventListener('keydown', e => { if (e.key === 'Enter') startWorld(); });
 
 // ============================================================
@@ -5466,7 +5643,7 @@ function cameraFlyTo(toPos, toTarget, onArrive) {
 
 function canFocusCamera() {
     return !!factoryModel && viewMode === 'third' && !lobbyActive &&
-        !measureMode && !radiusPickActive && !markerPlaceMode && !isEditingActive();
+        !measureMode && !radiusPickActive && !markerPlaceMode && !markerMove && !isEditingActive();
 }
 
 function focusCameraOnMesh(mesh, point) {
@@ -5656,7 +5833,7 @@ let hoverBackoff = 1, hoverSlowStrikes = 0, hoverDisabled = false;
 let hoverCursorSet = false, hoverTipW = 0, hoverTipH = 0, lastSelUuid = null, popSrc = null;
 
 function canHover() {
-    return !!factoryModel && !lobbyActive && !measureMode && !radiusPickActive && !markerPlaceMode &&
+    return !!factoryModel && !lobbyActive && !measureMode && !radiusPickActive && !markerPlaceMode && !markerMove &&
         !window.AEC_XR_ACTIVE && !isEditingActive();
 }
 

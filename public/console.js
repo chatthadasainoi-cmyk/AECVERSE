@@ -112,6 +112,7 @@
       '.sidebar,.topbar{display:none !important;}',             // เมนูข้าง/หัวเว็บของหน้าเดิม — Console มีให้แล้ว
       '.app-shell{min-height:100vh !important;}',
       '.page-content{padding:16px 18px 28px !important;}',
+      window.AecPhone ? window.AecPhone.pageCss : '',           // จอเล็ก (mobile-shell.js)
     ];
     if (window.AecTheme && window.AecTheme.isDark()) {
       // โหมดมืด: ใช้สีมืดเดิมของหน้านั้น เปลี่ยนแค่ปุ่มให้เป็นน้ำเงินโลโก้

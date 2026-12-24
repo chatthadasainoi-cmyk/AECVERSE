@@ -1,0 +1,156 @@
+/* โลก 3D บนมือถือ/จอสัมผัส — class มาจาก mobile-world.js */
+
+#canvas-container canvas{touch-action:none;}
+#pm-btn,#pm-menu,#pm-shade,.pm-head{display:none;}
+
+/* ---------- ปุ่มควบคุมด้วยนิ้ว (เฉพาะตอนเดินอยู่ในโลก) ---------- */
+#mobile-controls-container{
+  display:none;position:absolute;inset:auto 0 0 0;height:0;z-index:35;pointer-events:none;
+}
+html.aec-touch.aec-playing #mobile-controls-container{display:block;}
+#mobile-joystick-zone{position:absolute;left:18px;bottom:22px;width:124px;height:124px;pointer-events:auto;touch-action:none;}
+#mobile-action-zone{position:absolute;right:18px;bottom:26px;display:flex;align-items:flex-end;gap:12px;pointer-events:auto;}
+.mobile-action-btn{
+  width:64px;height:64px;padding:0;border-radius:50%;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  background:rgba(11,15,23,.78);border:1px solid rgba(148,163,184,.45);color:#EEF2F7;
+  font-family:inherit;font-size:11px;font-weight:600;line-height:1.1;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+}
+.mobile-action-btn:active{background:#1F63BE;border-color:#1F63BE;color:#fff;}
+#btn-mobile-jump{width:72px;height:72px;}
+html.aec-light .mobile-action-btn{color:#1B1F24;}
+html.aec-light .mobile-action-btn:active{background:#1F63BE !important;color:#fff;}
+html.aec-touch #keybind-hud{display:none !important;}   /* ป้ายปุ่มคีย์บอร์ด ไม่มีคีย์บอร์ดให้กด */
+
+/* ---------- แถบย้ายจุด (ใช้ทั้งคอมและมือถือ) ---------- */
+#marker-move-bar{
+  position:absolute;left:50%;bottom:64px;transform:translateX(-50%);z-index:70;
+  display:none;align-items:center;gap:14px;width:max-content;max-width:calc(100% - 24px);
+  padding:10px 10px 10px 16px;border-radius:12px;
+  background:rgba(14,19,28,.96);border:1px solid var(--border);box-shadow:0 10px 30px rgba(0,0,0,.4);
+}
+#marker-move-bar.on{display:flex;}
+#marker-move-bar .mm-t{font-size:12.5px;font-weight:600;color:var(--text-0);line-height:1.45;}
+#marker-move-bar .mm-t span{display:block;font-size:11px;font-weight:500;color:var(--text-2);font-variant-numeric:tabular-nums;}
+#marker-move-bar .mm-b{display:flex;gap:8px;flex-shrink:0;}
+#marker-move-bar button{
+  height:38px;padding:0 14px;border-radius:8px;cursor:pointer;font-family:inherit;font-size:12.5px;font-weight:700;white-space:nowrap;
+  background:transparent;border:1px solid var(--border);color:var(--text-0);
+}
+#marker-move-bar .go{background:#1F63BE;border-color:#1F63BE;color:#fff;}
+html.aec-dark #marker-move-bar .go{background:#2F74D0;border-color:#2F74D0;}
+html.aec-light #marker-move-bar{background:#fff;box-shadow:0 10px 30px rgba(20,26,34,.18);}
+.marker-move-btn{width:100%;min-height:40px;margin-bottom:14px;}
+.mk-btn svg{vertical-align:-2px;}
+
+/* ============================================================
+   จอเล็ก
+   ============================================================ */
+html.aec-phone #viewer-shell{height:100vh;height:100dvh;}
+html.aec-phone :is(input,select,textarea){font-size:16px;}   /* เล็กกว่านี้ iPhone จะซูมหน้าเองตอนพิมพ์ */
+html.aec-phone :is(#keybind-hud,.col-toggle,.agd-fab,#view-dock){display:none !important;}
+html.aec-phone:not(.aec-playing) #plant-dock{max-width:calc(100% - 16px);bottom:8px;}
+html.aec-phone.aec-playing #plant-dock{display:none !important;}
+html.aec-phone .dock-compact{overflow-x:auto;scrollbar-width:none;}
+html.aec-phone .dock-expanded{max-height:40vh;overflow-y:auto;}
+
+/* แถวบน: ออก + เมนู */
+html.aec-phone #tour-exit{top:8px;left:8px;height:44px;width:44px;padding:0;justify-content:center;border-radius:12px;color:#EEF2F7;}
+html.aec-phone #tour-exit span{display:none;}
+html.aec-phone #pm-btn{
+  position:absolute;top:8px;left:8px;z-index:60;width:44px;height:44px;padding:0;
+  display:flex;align-items:center;justify-content:center;border-radius:12px;cursor:pointer;
+  background:rgba(11,15,23,.78);border:1px solid rgba(148,163,184,.3);color:#EEF2F7;
+}
+html.aec-phone.aec-playing #pm-btn{left:58px;}
+html.aec-light.aec-phone :is(#pm-btn,#tour-exit){background:rgba(255,255,255,.95);border-color:var(--border);color:#1B1F24;}
+#pm-dot{position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:#E5342B;}
+#pm-dot[hidden]{display:none;}
+html.aec-phone #pm-menu:not([hidden]){
+  position:absolute;top:58px;left:8px;z-index:72;display:block;min-width:230px;padding:6px;border-radius:12px;
+  background:var(--panel);border:1px solid var(--border);box-shadow:0 14px 40px rgba(0,0,0,.35);
+}
+#pm-menu button{
+  display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:0 12px;border:0;border-radius:8px;
+  background:transparent;color:var(--text-0);font-family:inherit;font-size:14px;font-weight:500;text-align:left;cursor:pointer;
+}
+#pm-menu button[hidden]{display:none;}
+#pm-menu button:active{background:var(--panel-2);}
+#pm-menu svg{color:var(--text-2);flex-shrink:0;}
+
+/* แผงซ้าย/ขวา = แผ่นเลื่อนจากล่าง */
+html.aec-phone .side-col{display:none !important;}
+html.aec-phone .side-col.drawer-open{
+  display:flex !important;position:absolute;inset:auto 0 0 0;z-index:81;width:auto;max-height:68%;
+  padding:0 14px 18px;border:0;border-top:1px solid var(--border);border-radius:16px 16px 0 0;
+  box-shadow:0 -12px 40px rgba(0,0,0,.35);overscroll-behavior:contain;
+}
+html.aec-phone #pm-shade:not([hidden]){display:block;position:absolute;inset:0;z-index:80;background:rgba(4,6,10,.4);}
+html.aec-phone #viewer-shell{position:relative;}
+html.aec-phone .pm-head{
+  display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:2;flex-shrink:0;
+  margin:0 -14px;padding:6px 6px 6px 16px;background:var(--bg-1);border-bottom:1px solid var(--border-soft);
+}
+.pm-head b{font-size:15px;}
+.pm-head button{width:44px;height:44px;border:0;background:transparent;color:var(--text-1);display:flex;align-items:center;justify-content:center;cursor:pointer;}
+html.aec-phone .side-col .panel{flex-shrink:0;}
+html.aec-phone .side-tab{min-height:42px;font-size:13px;}
+html.aec-phone #mesh-container{max-height:none;}
+html.aec-phone :is(.panel-action-btn,.mk-btn,.marker-shape-btn,.marker-pick-radius,.mode-btn){min-height:42px;}
+html.aec-phone .mk-actions{flex-wrap:wrap;}
+html.aec-phone .mk-btn{padding-inline:12px;font-size:12.5px;}
+
+/* แผงข้อมูลชิ้นส่วน: อยู่บน ไม่ทับจอยสติ๊ก เพราะขึ้นเองตอนเดินชนอุปกรณ์ */
+html.aec-phone .floating-safety-panel{
+  position:absolute;top:60px;bottom:auto;left:8px;right:8px;max-width:none;max-height:42%;z-index:62;
+}
+html.aec-phone #process-panel{padding-top:14px !important;}
+
+/* แชทเต็มความกว้างด้านล่าง */
+html.aec-phone #chat-overlay{left:8px;right:8px;bottom:8px;width:auto;max-width:none;height:min(320px,56%);max-height:none;z-index:74;}
+html.aec-phone .chat-close-btn{min-width:44px;min-height:40px;font-size:16px;}
+html.aec-phone #chat-log{font-size:13px;}
+html.aec-phone .chat-send-btn{min-width:46px;}
+
+html.aec-phone #walk-arrow-hud{bottom:168px !important;}
+html.aec-phone #load-chip{bottom:auto;top:62px;z-index:40;}   /* อยู่ใต้แผงที่ผู้ใช้เปิดเอง */
+html.aec-phone #tour-exit.on ~ #gf-stack,html.aec-phone #tour-exit.on ~ #gf-stack.below{top:60px;left:8px;}
+html.aec-phone #gf-toasts{bottom:168px;}
+html.aec-phone:not(.aec-playing) #gf-toasts{bottom:64px;}
+html.aec-phone #top-zoom{top:auto;bottom:112px;right:8px;}
+@media (max-height:500px){html.aec-phone #top-zoom{top:58px;bottom:auto;}html.aec-phone :is(#top-zoom-range,#top-zoom-val){display:none;}}
+html.aec-phone #top-zoom button{width:40px;height:40px;}
+html.aec-phone #marker-move-bar{left:8px;right:8px;bottom:auto;top:60px;transform:none;width:auto;max-width:none;justify-content:space-between;gap:10px;padding:8px 8px 8px 12px;}
+html.aec-phone #marker-move-bar button{height:44px;padding:0 12px;}
+html.aec-phone #tour-left-fs{left:8px;right:8px;top:60px;max-width:none;}
+html.aec-phone #tour-left-fs .tlf-text{flex:1 1 100%;padding-right:30px;font-size:13px;}
+html.aec-phone #tour-left-fs .tlf-btn{flex:1;min-height:42px;font-size:13px;}
+html.aec-phone #tour-left-fs .tlf-x{position:absolute;top:2px;right:2px;width:40px;height:40px;}
+
+/* หน้าต่างแก้ไข */
+html.aec-phone .type-modal{width:min(440px,calc(100vw - 20px));max-width:none;max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);padding:16px;overscroll-behavior:contain;}
+html.aec-phone .type-modal-close{width:44px;height:44px;margin:-8px -8px -8px 0;}
+html.aec-phone .type-modal-footer{position:sticky;bottom:-16px;margin-bottom:-16px;padding-bottom:14px;background:var(--panel);}
+
+/* หน้าเริ่ม */
+html.aec-phone .lobby-inner{width:min(360px,calc(100vw - 32px));padding:26px 24px 20px;}
+html.aec-phone .lobby-start{min-height:50px;font-size:16px;}
+html.aec-phone .lobby-label{font-size:13px;margin-top:20px;}
+html.aec-phone .lobby-status{font-size:12.5px;}
+/* แนวนอน จอเตี้ย: เหลือเฉพาะที่ต้องใช้ */
+@media (max-height:430px){
+  html.aec-phone :is(.lobby-logo,.lobby-sub){display:none;}
+  html.aec-phone .lobby-inner{padding:16px 24px 12px;}
+  html.aec-phone .lobby-title{margin-top:0;font-size:22px;}
+  html.aec-phone .lobby-label{margin-top:12px;}
+  html.aec-phone .lobby-start{margin-top:12px;}
+}
+@media (orientation:landscape){
+  html.aec-phone .side-col.drawer-open{inset:0 0 0 auto;width:min(360px,64%);max-height:none;border-top:0;border-left:1px solid var(--border);border-radius:0;}
+  html.aec-phone .floating-safety-panel{left:auto;width:min(360px,46%);max-height:calc(100% - 170px);}
+  html.aec-phone #chat-overlay{left:auto;width:min(360px,50%);height:auto;top:60px;}
+  html.aec-phone #gf-toasts{bottom:24px;width:min(340px,40%);}
+  html.aec-phone #walk-arrow-hud{bottom:24px !important;}
+  html.aec-phone #marker-move-bar{left:50%;right:auto;transform:translateX(-50%);width:min(520px,calc(100% - 24px));}
+}

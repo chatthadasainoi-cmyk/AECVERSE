@@ -114,7 +114,7 @@
     // บล็อกบน: สิ่งที่ควรทำต่อ
     const preAlt = !s.pre ? ['ทำแบบทดสอบก่อนชม', () => openQuiz('pre')] : null;
     if (!worldReady) {
-      setNext('เริ่มต้น', '', 'กด "เริ่มสำรวจ" ในโลก 3D ทางซ้าย แล้วเลือกจุดที่จะเดินไปดู', null, preAlt);
+      setNext('เริ่มต้น', '', 'กด "เริ่มสำรวจ" ในโลก 3D แล้วเลือกจุดที่จะเดินไปดู', null, preAlt);
     } else if (next) {
       setNext('จุดถัดไป · ' + (missions.indexOf(next) + 1) + ' จาก ' + s.total, next.name, '',
         ['เดินไปที่นี่', () => walkTo(next.id)], preAlt);
@@ -277,7 +277,8 @@
     + '.app-shell{display:block !important}.page{margin:0 !important;width:auto !important}'
     + '.page-content{padding:16px 18px 28px !important}'
     + '.btn:hover,.btn-sm:hover{box-shadow:0 4px 12px rgba(20,26,34,0.12) !important}'
-    + '.onboard-row.done .onboard-check{color:#fff !important}';
+    + '.onboard-row.done .onboard-check{color:#fff !important}'
+    + (window.AecPhone ? window.AecPhone.pageCss : '');   // จอเล็ก (mobile-shell.js)
   const LIGHT_CSS = ':root{--bg-0:#F7F5F5;--bg-1:#FFFFFF;--panel:#FFFFFF;--panel-2:#F3F2F2;--panel-3:#ECE9E9;'
     + '--border:#E3E0E0;--border-soft:#ECE9E9;--text-0:#1B1F24;--text-1:#4B5460;--text-2:#6B7280;'
     + '--blue:#1F63BE;--blue-soft:rgba(31,99,190,0.10);--green:#15803D;--green-2:#166534;--green-soft:rgba(21,128,61,0.10);'
