@@ -5,7 +5,7 @@
 <title>AEC VERSE</title>
 <link rel="icon" type="image/png" href="Logo.png">
 <script src="page-transitions.js"></script>
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
@@ -194,14 +194,6 @@ body[data-mode="home"] .page-h{display:none;}
 body[data-mode="home"] .work{padding:0;}
 body[data-mode="home"] .page{border:0;border-radius:0;}
 
-@media (max-width: 900px){
-  .work{flex-direction:column;padding:10px;gap:10px;}
-  .world{flex:0 0 45%;}
-  .side,.page,body[data-mode] .page{flex:1 1 auto;}
-  .brand b{display:none;}
-  .top{gap:8px;padding:0 10px;}
-}
-
 .toast{
   position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);opacity:0;z-index:60;
   background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-size:13.5px;
@@ -210,6 +202,7 @@ body[data-mode="home"] .page{border:0;border-radius:0;}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 </style>
 <link rel="stylesheet" href="shell-dark.css">
+<link rel="stylesheet" href="mobile-shell.css">
 <script src="shell-theme.js"></script>
 </head>
 <body data-mode="home">
@@ -273,7 +266,7 @@ body[data-mode="home"] .page{border:0;border-radius:0;}
         allow="microphone; autoplay; fullscreen; xr-spatial-tracking" allowfullscreen></iframe>
     </section>
 
-    <aside class="side" aria-label="ข้อมูลข้างโลก 3D">
+    <aside class="side" id="side" aria-label="ข้อมูลข้างโลก 3D">
       <section class="box" aria-labelledby="hStatus">
         <div class="box-h"><h2 id="hStatus">สถานะโรงงาน</h2><span class="state" id="plantState">—</span></div>
         <div class="stats">
@@ -321,6 +314,7 @@ body[data-mode="home"] .page{border:0;border-radius:0;}
 
   <div class="toast" id="toast" role="status"></div>
 
+<script src="mobile-shell.js"></script>
 <script src="visitor.js"></script>
 <script src="tour-host.js"></script>
 <script src="notifications.js"></script>

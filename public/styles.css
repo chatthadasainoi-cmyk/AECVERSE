@@ -317,9 +317,6 @@ h3, h4 { margin: 0 0 10px 0; font-size: 13px; font-weight: 700; color: var(--tex
 @media (max-width: 900px) {
     .floating-safety-panel { bottom: 90px; }
 }
-@media screen and (max-width: 920px) and (orientation: landscape) {
-    .floating-safety-panel { left: 16px; right: 16px; bottom: 16px; max-height: 40vh; }
-}
 
 /* ---------- LIVE DATA DOCK — แถบข้อมูลโปร่งแสงลอยขอบล่างของฉาก 3D ----------
    ออกแบบให้ "ไม่ขัดตา": ปกติเป็นแถบชิปบางบรรทัดเดียว โปร่งแสงกลืนกับฉาก
@@ -1007,134 +1004,7 @@ h3, h4 { margin: 0 0 10px 0; font-size: 13px; font-weight: 700; color: var(--tex
     display: none !important;
 }
 
-/* --- ระบบควบคุมบนโทรศัพท์ (แนวนอน) --- */
-#mobile-controls-container {
-    display: none;
-    position: absolute;
-    bottom: 25px;
-    left: 0;
-    width: 100%;
-    height: 120px;
-    z-index: 9999;
-    pointer-events: none;
-}
-
-#mobile-joystick-zone {
-    position: absolute;
-    left: 40px;
-    bottom: 10px;
-    width: 110px;
-    height: 110px;
-    pointer-events: auto;
-}
-
-#mobile-action-zone {
-    position: absolute;
-    right: 40px;
-    bottom: 10px;
-    display: flex;
-    flex-direction: row;
-    gap: 16px;
-    pointer-events: auto;
-}
-
-.mobile-action-btn {
-    width: 65px;
-    height: 65px;
-    border-radius: 50%;
-    background: rgba(14, 19, 28, 0.72);
-    color: #8fb8ff;
-    border: 2px solid rgba(59, 130, 246, 0.5);
-    font-size: 11px;
-    font-weight: bold;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
-    backdrop-filter: blur(5px);
-    -webkit-backdrop-filter: blur(5px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    user-select: none;
-    -webkit-user-select: none;
-}
-
-@media screen and (max-width: 920px) and (orientation: landscape) {
-    #mobile-controls-container {
-        display: block;
-    }
-    #keybind-hud {
-        display: none !important;
-    }
-    #plant-dock {
-        display: none !important; /* จอเล็กแนวนอน: คืนพื้นที่ให้ฉาก 3D */
-    }
-    #chat-overlay {
-        width: 220px;
-        height: 180px;
-    }
-    .side-col {
-        width: 200px;
-    }
-    .panel {
-        max-height: 110px;
-        font-size: 11px;
-        padding: 8px;
-    }
-    #details-panel, #transform-panel, #marker-list-panel {
-        display: none !important;
-    }
-}
-
-@media screen and (max-width: 600px) and (orientation: portrait) {
-    body::before {
-        content: "🔄 โปรดหมุนโทรศัพท์เป็นแนวนอน (Landscape Mode) เพื่อใช้งาน Digital Twin";
-        position: fixed;
-        top: 0; left: 0; width: 100%; height: 100%;
-        background: var(--bg-0);
-        color: var(--text-1);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-        padding: 30px;
-        box-sizing: border-box;
-        font-size: 15px;
-        font-weight: 600;
-        z-index: 99999;
-    }
-}
-
-/* --- ปุ่มกากบาทปิดหน้าต่างบนมือถือ --- */
-.mobile-close-panel-btn {
-    display: none;
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    width: 28px;
-    height: 28px;
-    background: var(--red);
-    color: #ffffff;
-    border: none;
-    border-radius: 50%;
-    font-size: 14px;
-    font-weight: bold;
-    cursor: pointer;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 2px 8px rgba(239, 68, 68, 0.4);
-    z-index: 99;
-}
-.mobile-close-panel-btn:active {
-    background: #dc2626;
-    transform: scale(0.95);
-}
-@media screen and (max-width: 920px) and (orientation: landscape) {
-    .panel {
-        padding-top: 32px !important;
-    }
-    .mobile-close-panel-btn {
-        display: flex;
-    }
-}
+/* มือถือ/จอสัมผัสทั้งหมดอยู่ใน mobile-world.css */
 
 /* ============================================================
    WORLD LOBBY — หน้าจอก่อนเข้าโลก 3D (โลโก้ + ตั้งชื่อเล่น + ปุ่ม Start)

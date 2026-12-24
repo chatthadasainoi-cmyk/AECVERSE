@@ -1,0 +1,121 @@
+/* หน้าหลักบนมือถือ (Visitor.html และ Console.html) — คู่กับ mobile-shell.js
+   เมนูย้ายมาอยู่ด้านล่างให้นิ้วโป้งถึง โลก 3D และหน้าต่างๆ ได้เต็มจอทีละอย่าง
+   เงื่อนไขจอเล็กต้องตรงกับ mobile-shell.js และ mobile-world.js */
+.mnav,.msheet,.mshade,.sheet-h,#missionBtn{display:none;}
+
+@media (max-width:900px),(max-height:500px) and (pointer:coarse){
+  body{height:100vh;height:100dvh;--nav-h:58px;}
+  .top{height:52px;gap:8px;padding:0 10px 0 calc(12px + env(safe-area-inset-left));}
+  .brand{flex:1;min-width:0;}
+  .brand img{width:34px;height:34px;}
+  .brand b{font-size:18px;}
+  .tabs#tabs{display:none;}
+  .top-right{gap:4px;}
+  .icon-btn{width:44px;height:44px;border-color:transparent;background:transparent;}
+  .icon-btn .notif-dot{top:5px;right:5px;}
+  .me-btn{width:38px;height:38px;}
+  .me-menu{top:46px;min-width:min(280px,calc(100vw - 20px));}
+  .me-menu button,.me-menu a{min-height:46px;font-size:14.5px;}
+
+  .work,body[data-mode="home"] .work{padding:0;gap:0;flex-direction:column;}
+  .world,.page,.panel,body[data-mode="full"] .panel{border:0;border-radius:0;flex:1 1 auto;width:auto;min-width:0;max-width:none;min-height:0;}
+  .split{display:none !important;}
+  body[data-mode="split"] .world{display:none;}          /* เปิดหน้าอื่น = หน้านั้นเต็มจอ ไม่แบ่งครึ่ง */
+  .page-h,.panel-head{padding:4px 4px 4px 16px;}
+  .page-h h2,.panel-head h2{font-size:16px;}
+  .page-h .icon-btn,.panel-head .icon-btn{width:44px;height:44px;}
+  #popBtn,#expandBtn{display:none !important;}
+
+  /* ---------- เมนูล่าง ---------- */
+  .mnav{
+    display:flex;flex-shrink:0;background:var(--card);border-top:1px solid var(--line);
+    padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .mnav button{
+    flex:1 1 0;min-width:0;height:var(--nav-h);padding:0 2px;border:0;background:transparent;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+    color:var(--ink-3);font-size:11px;font-weight:600;white-space:nowrap;-webkit-tap-highlight-color:transparent;
+  }
+  .mnav svg{width:22px;height:22px;flex-shrink:0;}
+  .mnav button[aria-current="page"]{color:var(--ink);}
+  .mnav button[aria-current="page"] svg{color:var(--brand);}
+
+  /* ---------- แผ่นเลื่อนจากล่าง (เพิ่มเติม / ภารกิจ) ---------- */
+  .mshade{position:fixed;inset:0;z-index:70;background:rgba(10,14,20,.45);}
+  body.sheet-more .mshade,body.sheet-side .mshade{display:block;}
+  .msheet,.side{
+    position:fixed;left:0;right:0;bottom:0;z-index:71;max-height:76%;overflow-y:auto;overscroll-behavior:contain;
+    background:var(--card);border-radius:16px 16px 0 0;box-shadow:0 -12px 40px rgba(10,14,20,.22);
+    padding:0 0 calc(12px + env(safe-area-inset-bottom));
+  }
+  body.sheet-more .msheet{display:block;}
+  .side,body[data-mode] .side{display:none;gap:0;}
+  body[data-mode="world"].sheet-side .side{display:flex;}
+  .sheet-h{
+    display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:1;
+    padding:4px 4px 4px 16px;background:var(--card);border-bottom:1px solid var(--line);
+  }
+  .sheet-h b{font-size:16px;}
+  .sheet-h button{width:44px;height:44px;border:0;background:transparent;color:var(--ink-2);display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .sheet-h svg{width:20px;height:20px;}
+  .msheet .row{
+    display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:0 18px;border:0;background:transparent;
+    color:var(--ink);font-size:15px;font-weight:500;text-align:left;cursor:pointer;
+  }
+  .msheet .row svg{width:21px;height:21px;color:var(--ink-3);flex-shrink:0;}
+  .msheet .row[aria-current="page"]{font-weight:700;}
+  .msheet .row[aria-current="page"] svg{color:var(--brand);}
+  .msheet .row:active{background:var(--bg);}
+  .side .box{border:0;border-radius:0;border-bottom:1px solid var(--line);flex:0 0 auto !important;}
+  .side .box[aria-labelledby="hMission"]{order:-1;}      /* ภารกิจก่อน สถานะโรงงานทีหลัง */
+  .sheet-h{order:-2;}
+  .btn{height:46px;font-size:14.5px;}
+  .pt{min-height:48px;font-size:14px;}
+  .link{min-height:32px;font-size:13.5px;}
+
+  /* ---------- แถบหัวโลก 3D ---------- */
+  .world{position:relative;}
+  .world-bar{display:none;}
+  .world-bar>span,.world-bar #fsBtn{display:none;}
+  /* กดเริ่มสำรวจแล้ว: เก็บหัวเว็บกับเมนู ให้ฉากเต็มจอ เหลือมุมกล้องกับภารกิจลอยอยู่มุมขวา */
+  body[data-mode="world"].playing .top,body[data-mode="world"].playing .mnav{display:none;}
+  body[data-mode="world"].playing .work{padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left);background:var(--world);}
+  body[data-mode="world"].playing .world-bar{
+    display:flex;position:absolute;top:8px;right:8px;z-index:5;height:44px;padding:0;gap:6px;background:none;border:0;
+  }
+  body[data-mode="world"].playing.covered .world-bar{display:none;}
+  .world .view-chips{height:44px;padding:3px;gap:0;border-radius:12px;background:rgba(255,255,255,.95);border:1px solid var(--line);}
+  .view-chips .vtab,.view-chips .tab{height:36px;padding:0 9px;border-radius:9px;font-size:12px;}
+  .view-chips .vtab.active,.view-chips .tab.active{background:#EFEBEB;box-shadow:none;}
+  #missionBtn{
+    display:flex;align-items:center;gap:6px;height:44px;padding:0 12px;border-radius:12px;cursor:pointer;white-space:nowrap;
+    background:var(--action);border:0;color:#fff;font-size:13px;font-weight:600;
+  }
+  html.dark .world .view-chips{background:rgba(14,19,28,.94);}
+
+  .alarm{padding:0 calc(10px + env(safe-area-inset-right)) 0 calc(14px + env(safe-area-inset-left));gap:8px;}
+  .alarm.show{height:52px;}
+  .alarm button{height:40px;}
+  .toast{bottom:calc(74px + env(safe-area-inset-bottom));z-index:80;width:max-content;font-size:14px;}
+  body.playing .toast{bottom:160px;}
+}
+
+/* แนวนอน: จอเตี้ย เมนูไปอยู่ขอบซ้าย */
+@media (max-height:500px) and (pointer:coarse){
+  body{padding-left:0;}
+  body:not(.playing),body:not([data-mode="world"]){padding-left:calc(66px + env(safe-area-inset-left));}
+  body:not(.playing) .mnav,body:not([data-mode="world"]) .mnav{
+    position:fixed;left:0;top:0;bottom:0;z-index:40;flex-direction:column;width:calc(66px + env(safe-area-inset-left));
+    border-top:0;border-right:1px solid var(--line);padding:0 0 0 env(safe-area-inset-left);
+  }
+  .mnav button{flex:1 1 auto;height:auto;}
+  .top{height:44px;padding-left:12px;}
+  .brand img{width:28px;height:28px;}
+  .icon-btn{height:40px;}
+  .me-btn{width:34px;height:34px;}
+  .me-menu{max-height:calc(100dvh - 56px);overflow-y:auto;}
+  .page-h,.panel-head{padding-block:0;}
+  .msheet{left:calc(66px + env(safe-area-inset-left));max-height:100%;border-radius:0;top:0;right:auto;width:300px;}
+  .side{left:auto;top:0;width:min(360px,60%);max-height:100%;border-radius:0;}
+  .toast,body.playing .toast{bottom:16px;}
+}

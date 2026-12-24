@@ -5,7 +5,7 @@
 <title>AEC VERSE — Metaverse</title>
 <link rel="icon" type="image/png" href="Logo.png">
 <script src="page-transitions.js"></script>
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
@@ -177,15 +177,6 @@ body[data-mode="world"] .panel,body[data-mode="world"] .split{display:none;}
 body[data-mode="full"] .world,body[data-mode="full"] .split{display:none;}
 body[data-mode="full"] .panel{width:auto;flex:1 1 auto;max-width:none;}
 
-/* จอแคบ: โลกอยู่บน แผงอยู่ล่าง */
-@media (max-width: 900px){
-  .work{flex-direction:column;padding:10px;gap:10px;}
-  .split{display:none !important;}
-  .panel{width:auto;max-width:none;min-width:0;flex:1 1 55%;}
-  body[data-mode="split"] .world{flex:0 0 40%;}
-  .brand b{display:none;}
-}
-
 .toast{
   position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);opacity:0;z-index:60;
   background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:13.5px;
@@ -194,6 +185,7 @@ body[data-mode="full"] .panel{width:auto;flex:1 1 auto;max-width:none;}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 </style>
 <link rel="stylesheet" href="shell-dark.css">
+<link rel="stylesheet" href="mobile-shell.css">
 <script src="shell-theme.js"></script>
 </head>
 <body data-mode="world">
@@ -285,6 +277,7 @@ body[data-mode="full"] .panel{width:auto;flex:1 1 auto;max-width:none;}
 
   <div class="toast" id="toast" role="status"></div>
 
+<script src="mobile-shell.js"></script>
 <script src="console.js"></script>
 <script src="tour-host.js"></script>
 <script src="notifications.js"></script>
