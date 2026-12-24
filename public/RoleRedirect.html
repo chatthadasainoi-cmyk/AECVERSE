@@ -38,6 +38,8 @@
 
   .msg{ font-size:13.5px; color:#a8b7c7; font-weight:500; }
   .sub{ font-size:11.5px; color:#54677b; margin-top:6px; }
+  #retry button{ font:inherit;font-weight:600;padding:9px 16px;border-radius:8px;border:1px solid #2a3b50;background:transparent;color:#dbe4ee;cursor:pointer; }
+  #retry #retryBtn{ background:#1F63BE;border-color:#1F63BE;color:#fff; }
 </style>
 <link rel="stylesheet" href="ui-polish.css">
 </head>
@@ -47,12 +49,18 @@
     <div class="ring-wrap"><div class="ring"></div></div>
     <div class="msg">กำลังพาคุณไปยังหน้าที่เหมาะสม...</div>
     <div class="sub">AEC VERSE</div>
+    <div id="retry" hidden style="margin-top:18px;display:none;gap:8px;justify-content:center;">
+      <button type="button" id="retryBtn">ลองใหม่</button>
+      <button type="button" id="asUserBtn">เข้าหน้าผู้ใช้ไปก่อน</button>
+    </div>
   </div>
 <script>
 // จุดตัดสินใจเดียวสำหรับทุก flow การล็อกอิน (email/password, OAuth, สมัครสมาชิก, รีเซ็ตรหัสผ่าน)
 // เพื่อไม่ให้ logic เช็ค role ซ้ำกันหลายที่ — เช็คสิทธิ์แล้วพา:
-//   admin        -> Dashboard.html (แอปแอดมินเดิม)
-//   user ทั่วไป  -> Visitor.html (เส้นทาง 5 ขั้น + ภารกิจ; หน้า PublicHome เดิมยังเข้าได้)
+//   admin        -> Console.html (หน้าหลักแอดมิน)
+//   user ทั่วไป  -> Visitor.html (หน้าหลักผู้ใช้)
+// เช็คสิทธิ์ไม่สำเร็จ = ลองซ้ำ แล้วบอกผู้ใช้ตรงๆ ไม่เดาว่าเป็น user
+// (ของเดิมเดา ทำให้แอดมินหลุดไปหน้าผู้ใช้เงียบๆ ทุกครั้งที่เซิร์ฟเวอร์เพิ่งตื่นหรือเน็ตสะดุด)
 // ยกเว้นมี ?next= แนบมา (เช่น สแกน QR code แล้วโดนเด้งมา login ก่อน) — พากลับไปหน้านั้นแทน
 
 requestAnimationFrame(() => document.body.classList.add('ready'));
@@ -78,22 +86,46 @@ function markFreshEntry(){
   try { sessionStorage.setItem('aec_show_brand_intro', '1'); } catch (e) {}
 }
 
+// ถามสิทธิ์จาก server — ได้คำตอบจริงเท่านั้นถึงคืนค่า ({ isAdmin }) ไม่งั้นคืน null
+async function fetchRole(token){
+  for (let i = 0; i < 3; i++) {
+    if (i) await new Promise(r => setTimeout(r, 900 * i));
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 8000);
+    try {
+      const res = await fetch('/api/me/role', { headers: { Authorization: 'Bearer ' + token }, signal: ctl.signal });
+      const body = res.ok ? await res.json() : null;
+      if (body && typeof body.isAdmin === 'boolean') return body;
+    } catch (e) { /* ลองใหม่รอบถัดไป */ }
+    finally { clearTimeout(timer); }
+  }
+  return null;
+}
+
+function showRetry(next){
+  document.querySelector('.ring-wrap').style.display = 'none';
+  document.querySelector('.msg').textContent = 'ตรวจสอบสิทธิ์บัญชีไม่สำเร็จ';
+  document.querySelector('.sub').textContent = 'เซิร์ฟเวอร์อาจกำลังเริ่มทำงาน รอสักครู่แล้วลองใหม่';
+  const box = document.getElementById('retry');
+  box.hidden = false; box.style.display = 'flex';
+  document.getElementById('retryBtn').onclick = () => location.reload();
+  document.getElementById('asUserBtn').onclick = () => { markFreshEntry(); goTo(next || 'Visitor.html'); };
+}
+
 (async function () {
   const next = safeNextPath(new URLSearchParams(location.search).get('next'));
   try {
     const { data: { session } } = await supabaseClient.auth.getSession();
     if (!session) { goTo('Login.html'); return; }
 
-    const res = await fetch('/api/me/role', { headers: { Authorization: 'Bearer ' + session.access_token } });
-    const body = await res.json().catch(() => ({}));
-    const isAdmin = res.ok && body.isAdmin;
+    const role = await fetchRole(session.access_token);
+    if (!role) { showRetry(next); return; }
+    const isAdmin = role.isAdmin;
     // next ใช้ได้เฉพาะฝั่ง user ทั่วไป (หน้า Public*) — admin ยังเข้าแอปแอดมินตามปกติเสมอ
     markFreshEntry();
-    goTo(next && !isAdmin ? next : (isAdmin ? 'Dashboard.html' : 'Visitor.html'));
+    goTo(next && !isAdmin ? next : (isAdmin ? 'Console.html' : 'Visitor.html'));
   } catch (err) {
-    // เช็ค role ไม่สำเร็จ (เช่น server ยังไม่พร้อม) -> ให้เข้าพอร์ทัลผู้ใช้ทั่วไปไว้ก่อน ปลอดภัยกว่าเดาเป็น admin
-    markFreshEntry();
-    goTo(next || 'Visitor.html');
+    showRetry(next);
   }
 })();
 </script>

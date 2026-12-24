@@ -95,6 +95,7 @@ a{color:inherit;text-decoration:none;} button{font-family:inherit;}
 #save-status{font-size:11.5px;min-height:16px;margin-top:10px;}
 </style>
 <link rel="stylesheet" href="ui-polish.css">
+<script src="world-light.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -503,7 +504,7 @@ async function saveAvatar(){
 // ============================================================
 const pvBox = document.getElementById('avatar-preview');
 const pvScene = new THREE.Scene();
-pvScene.background = new THREE.Color(0x080b11);
+pvScene.background = new THREE.Color(0x080b11);   // สีจริงตั้งใน applyPvTheme
 const pvCam = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
 pvCam.position.set(0, 1.5, 3.2);
 const pvRenderer = new THREE.WebGLRenderer({ antialias: true });
@@ -522,7 +523,17 @@ pvScene.add(new THREE.AmbientLight(0xffffff, 0.65));
 pvScene.add(new THREE.HemisphereLight(0xbcd4ff, 0x0e131c, 0.6));
 const pvDir = new THREE.DirectionalLight(0xffffff, 1.0);
 pvDir.position.set(3, 6, 4); pvScene.add(pvDir);
-pvScene.add(new THREE.GridHelper(8, 16, 0x2e4a75, 0x141c2a));
+// พื้นหลัง/เส้นพื้นตามธีมของหน้าที่ฝังอยู่ (world-light.js)
+let pvGrid = null;
+function applyPvTheme(){
+  const light = document.documentElement.classList.contains('aec-light');
+  pvScene.background.set(light ? 0xeef1f2 : 0x080b11);
+  if (pvGrid) { pvScene.remove(pvGrid); pvGrid.geometry.dispose(); pvGrid.material.dispose(); }
+  pvGrid = light ? new THREE.GridHelper(8, 16, 0x9fb4d0, 0xd6dce4) : new THREE.GridHelper(8, 16, 0x2e4a75, 0x141c2a);
+  pvScene.add(pvGrid);
+}
+applyPvTheme();
+window.addEventListener('aec-theme', applyPvTheme);
 
 // ร่าง engineer แบบย่อ (กล่อง) — เวอร์ชันเดียวกับในโลกจริง
 function buildEngineerPreview(color){

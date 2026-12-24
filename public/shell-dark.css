@@ -1,0 +1,26 @@
+/* โหมดมืดของหน้าหลัก (class "dark" จาก shell-theme.js) — น้ำเงิน/แดงจากโลโก้ ปรับสว่างขึ้นให้อ่านออกบนพื้นมืด */
+html.dark{
+  --brand:#F0473D;--action:#2F74D0;--action-dark:#2562B5;
+  --bg:#080B11;--card:#0E131C;--line:#222C3A;--line-2:#1A222E;
+  --ink:#EEF2F7;--ink-2:#B3BECC;--ink-3:#8592A3;--world:#0B0F17;
+  /* ตัวแปรที่ notifications.js ใช้ */
+  --panel:#0E131C;--panel-2:#171F2B;--border:#222C3A;--border-soft:#1A222E;
+  --text-0:#EEF2F7;--text-1:#B3BECC;--text-2:#8592A3;--blue:#7DB2FB;--blue-soft:rgba(47,116,208,0.18);--red:#F87171;
+  color-scheme:dark;
+}
+html.dark :is(.top,.world-bar){background:#0E131C;}
+html.dark :is(.icon-btn,.me-menu,.btn.alt,.world-bar #fsBtn){background:#141B26;}
+html.dark :is(.tab:hover,.tab[aria-current="page"],.me-menu button:hover,.me-menu a:hover,.pt:hover){background:#1A222E;}
+html.dark :is(.icon-btn:hover,.btn.alt:hover){border-color:#3A485B;}
+html.dark .me-btn{background:#222C3A;}
+html.dark .view-chips{background:#1A222E;}
+html.dark .view-chips :is(.tab,.vtab):hover{background:transparent;}
+html.dark .view-chips :is(.tab,.vtab).active{background:#33415A;color:#fff;box-shadow:none;}
+html.dark .state{background:rgba(34,197,94,0.16);color:#4ADE80;}
+html.dark .state.warn{background:rgba(248,113,113,0.16);color:#F87171;}
+html.dark .link{color:#7DB2FB;}
+html.dark .pt i{border-color:#4A5A70;}
+html.dark :is(.page iframe,.panel-body,.panel-body iframe,.loading){background:#080B11;}
+html.dark .split::before{background:#33415A;}
+html.dark .toast{background:#EEF2F7;color:#1B1F24;}
+html.dark .me-menu{box-shadow:0 14px 40px rgba(0,0,0,0.5);}

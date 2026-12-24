@@ -33,8 +33,6 @@
 
   let current = null;
   let expanded = false;
-  let theme = 'light';
-  try { if (localStorage.getItem('aec_console_theme') === 'dark') theme = 'dark'; } catch (e) {}
 
   // ---------------- แจ้งสั้นๆ ----------------
   let toastTimer = 0;
@@ -115,13 +113,21 @@
       '.app-shell{min-height:100vh !important;}',
       '.page-content{padding:16px 18px 28px !important;}',
     ];
-    if (theme === 'light') {
+    if (window.AecTheme && window.AecTheme.isDark()) {
+      // โหมดมืด: ใช้สีมืดเดิมของหน้านั้น เปลี่ยนแค่ปุ่มให้เป็นน้ำเงินโลโก้
+      base.push(
+        ':root{color-scheme:dark;}',
+        '.btn.primary{background:#2F74D0 !important;color:#fff !important;}.btn.primary:hover{background:#2562B5 !important;}',
+        '.tab.active{background:#2F74D0 !important;color:#fff !important;}',
+        '#rpm-open{background:transparent !important;border:1px solid #2F74D0 !important;color:#7DB2FB !important;}'
+      );
+    } else {
       base.push(
         ':root{',
         '--bg-0:#F7F5F5;--bg-1:#FFFFFF;--panel:#FFFFFF;--panel-2:#F3F2F2;',
         '--border:#E3E0E0;--border-soft:#ECE9E9;',
         '--text-0:#1B1F24;--text-1:#4B5460;--text-2:#6B7280;',
-        '--blue:#1D4ED8;--blue-soft:rgba(29,78,216,0.10);',
+        '--blue:#1F63BE;--blue-soft:rgba(31,99,190,0.10);',
         '--green:#15803D;--green-soft:rgba(21,128,61,0.10);',
         '--yellow:#B45309;--yellow-soft:rgba(180,83,9,0.10);',
         '--red:#B91C1C;--red-soft:rgba(185,28,28,0.10);',
@@ -131,7 +137,12 @@
         'body{background:#F7F5F5 !important;color:#1B1F24;font-family:"IBM Plex Sans Thai",system-ui,sans-serif;}',
         // ui-polish ใส่เงาดำหนาตอน hover สำหรับพื้นมืด — บนพื้นขาวให้เบาลง
         '.btn:hover,.btn-sm:hover,.panel-action-btn:hover{box-shadow:0 4px 12px rgba(20,26,34,0.12) !important;}',
-        'tbody tr:hover{background:#F6F3F3 !important;}'
+        'tbody tr:hover{background:#F6F3F3 !important;}',
+        // ปุ่มหลักสีเดียว ไม่ไล่ฟ้า-เขียว
+        '.btn.primary{background:#1F63BE !important;color:#fff !important;}.btn.primary:hover{background:#174E99 !important;}',
+        '#rpm-open{background:#fff !important;border:1px solid #1F63BE !important;color:#174E99 !important;}',
+        '.tab.active{background:#1F63BE !important;color:#fff !important;}',
+        'iframe,.acr-frame{background:#EEF1F2 !important;}'
       );
     }
     return base.join('\n');
@@ -145,7 +156,13 @@
       s.id = 'aec-console-embed-css';
       d.head.appendChild(s);
     }
+    // สลับสีทันที ไม่ให้ปุ่ม/ช่องเลือกค้างสีเดิมระหว่าง transition
+    const still = d.createElement('style');
+    still.textContent = '*{transition:none !important}';
+    d.head.appendChild(still);
     s.textContent = pageCss();
+    if (d.body) void d.body.offsetHeight;
+    setTimeout(() => still.remove(), 50);
   }
 
   pageFrame.addEventListener('load', () => {
@@ -227,11 +244,7 @@
     expanded = !expanded;
     applyRoute(current, { skipLoad: true });
   });
-  $('themeBtn').addEventListener('click', () => {
-    theme = theme === 'light' ? 'dark' : 'light';
-    try { localStorage.setItem('aec_console_theme', theme); } catch (e) {}
-    styleEmbedded();
-  });
+  window.addEventListener('aec-shell-theme', styleEmbedded);   // ปุ่มอยู่ใน shell-theme.js
 
   // ---------------- เส้นแบ่งลากปรับขนาด ----------------
   const split = $('split');

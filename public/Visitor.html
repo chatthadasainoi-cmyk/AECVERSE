@@ -23,8 +23,8 @@
 <style>
 :root{
   --brand:#C4140C;
-  --action:#0F766E;
-  --action-dark:#0B5D57;
+  --action:#1F63BE;
+  --action-dark:#174E99;
   --alarm:#B91C1C;
   --bg:#F4F1F1;
   --card:#FFFFFF;
@@ -33,7 +33,7 @@
   --ink:#1B1F24;
   --ink-2:#4B5460;
   --ink-3:#6B7280;
-  --world:#1F2630;
+  --world:#E9EDEE;
   --top-h:60px;
 }
 *{box-sizing:border-box;}
@@ -44,7 +44,7 @@ body{
   display:flex;flex-direction:column;overflow:hidden;
 }
 button,select{font-family:inherit;}
-:focus-visible{outline:3px solid rgba(15,118,110,0.4);outline-offset:2px;}
+:focus-visible{outline:3px solid rgba(31,99,190,0.4);outline-offset:2px;}
 
 /* ---------- หัวเว็บ ---------- */
 .top{
@@ -78,7 +78,7 @@ button,select{font-family:inherit;}
   position:absolute;right:0;top:48px;z-index:50;min-width:230px;background:#fff;border:1px solid var(--line);
   border-radius:12px;padding:6px;box-shadow:0 14px 40px rgba(20,26,34,0.14);
 }
-.me-menu[hidden]{display:none;}
+.me-menu[hidden],.me-menu a[hidden]{display:none;}
 .me-head{padding:10px 12px 8px;border-bottom:1px solid var(--line);margin-bottom:4px;}
 .me-head b{display:block;font-size:13.5px;word-break:break-all;}
 .me-menu button,.me-menu a{
@@ -102,24 +102,24 @@ button,select{font-family:inherit;}
 
 /* ---------- พื้นที่หลัก ---------- */
 .work{flex:1;min-height:0;display:flex;gap:14px;padding:14px;}
-.world{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;background:var(--world);border-radius:12px;overflow:hidden;}
+.world{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;background:var(--world);border:1px solid var(--line);border-radius:12px;overflow:hidden;}
 .world iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--world);}
 .world-bar{
   flex-shrink:0;height:42px;display:flex;align-items:center;gap:8px;padding:0 8px 0 10px;
-  background:#161C24;border-bottom:1px solid #2A323D;color:#C9D2DD;font-size:12.5px;
+  background:#fff;border-bottom:1px solid var(--line);color:var(--ink);font-size:12.5px;
 }
 /* ปุ่มมุมกล้อง — แบบเดียวกับหน้าแอดมิน (Console.html) */
-.view-chips{display:flex;gap:2px;padding:3px;border-radius:10px;background:rgba(255,255,255,0.06);}
-.vtab{height:30px;padding:0 10px;white-space:nowrap;flex-shrink:0;border:0;border-radius:7px;background:transparent;color:#C9D2DD;font-size:12px;font-weight:600;cursor:pointer;}
-.vtab:hover{background:rgba(255,255,255,0.08);color:#fff;}
-.vtab.active{background:#fff;color:var(--ink);}
+.view-chips{display:flex;gap:2px;padding:3px;border-radius:10px;background:#EFEBEB;}
+.vtab{height:30px;padding:0 10px;white-space:nowrap;flex-shrink:0;border:0;border-radius:7px;background:transparent;color:var(--ink-2);font-size:12px;font-weight:600;cursor:pointer;}
+.vtab:hover{color:var(--ink);}
+.vtab.active{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(20,26,34,0.14);}
 .world-bar{font-weight:600;padding:0 8px 0 14px;height:44px;}
 .world-bar .grow{flex:1;}
 .world-bar #fsBtn{
-  height:30px;width:32px;margin-left:6px;border-radius:6px;border:1px solid #3A4452;background:#222A35;color:#E5EAF0;cursor:pointer;
+  height:30px;width:32px;margin-left:6px;border-radius:6px;border:1px solid var(--line);background:#fff;color:var(--ink-2);cursor:pointer;
   display:flex;align-items:center;justify-content:center;
 }
-.world-bar #fsBtn:hover{border-color:#5B6675;}
+.world-bar #fsBtn:hover{border-color:#BDB7B7;color:var(--ink);}
 
 /* คอลัมน์ขวา: การ์ดซ้อนกัน */
 .side{flex:0 0 340px;min-width:0;display:flex;flex-direction:column;gap:12px;overflow-y:auto;}
@@ -129,7 +129,7 @@ button,select{font-family:inherit;}
 .box-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px 8px;}
 .box-h h2{margin:0;font-size:14px;font-weight:700;}
 .box-h .meta{font-size:12px;color:var(--ink-3);}
-.state{font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:99px;background:#E8F3F1;color:var(--action-dark);}
+.state{font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:99px;background:#E8F5EC;color:#15803D;}
 .state.warn{background:#FDECEC;color:var(--alarm);}
 
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 14px 14px;}
@@ -209,6 +209,8 @@ body[data-mode="home"] .page{border:0;border-radius:0;}
 }
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 </style>
+<link rel="stylesheet" href="shell-dark.css">
+<script src="shell-theme.js"></script>
 </head>
 <body data-mode="home">
 
@@ -218,6 +220,7 @@ body[data-mode="home"] .page{border:0;border-radius:0;}
       <b>AEC <span>VERSE</span></b>
     </a>
     <nav class="tabs" id="tabs" aria-label="เมนูหลัก">
+      <button type="button" class="tab" data-route="home">หน้าแรก</button>
       <button type="button" class="tab main" data-route="metaverse">METAVERSE</button>
       <button type="button" class="tab main" data-route="twin">DIGITAL TWIN</button>
       <span class="tab-sep" aria-hidden="true"></span>
@@ -226,6 +229,9 @@ body[data-mode="home"] .page{border:0;border-radius:0;}
       <button type="button" class="tab" data-route="avatar">ตัวละคร</button>
     </nav>
     <div class="top-right topbar-right">
+      <button type="button" class="icon-btn" id="themeBtn" title="เปลี่ยนเป็นโหมดมืด" aria-label="เปลี่ยนเป็นโหมดมืด">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 010 18z" fill="currentColor"/></svg>
+      </button>
       <button type="button" class="icon-btn" title="การแจ้งเตือน" aria-label="การแจ้งเตือน">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
       </button>
@@ -235,7 +241,7 @@ body[data-mode="home"] .page{border:0;border-radius:0;}
           <div class="me-head"><b id="meEmail">—</b></div>
           <button type="button" data-route="about">เกี่ยวกับเรา</button>
           <button type="button" data-route="settings">ตั้งค่าแชทและเสียง</button>
-          <a href="PublicHome.html">กลับไปหน้าแบบเดิม</a>
+          <a href="Console.html" id="toConsole" hidden>กลับหน้าผู้ดูแลระบบ</a>
           <button type="button" id="logoutBtn">ออกจากระบบ</button>
         </div>
       </div>

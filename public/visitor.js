@@ -272,19 +272,50 @@
   window.addEventListener('hashchange', () => go(location.hash.slice(1) || 'home'));
 
   // หน้าที่เปิดในกรอบ: ซ่อนเมนูข้าง/หัวเว็บเดิม ใช้ธีมสว่าง และตามลิงก์ที่มันพาไปหน้าอื่น
-  const PAGE_CSS = '.sidebar,.topbar,#portal-sidebar,#portal-topbar{display:none !important}'
+  const BASE_CSS = '.sidebar,.topbar,#portal-sidebar,#portal-topbar{display:none !important}'
     + 'html.aecfx::before{display:none !important}a[href="Visitor.html"]{display:none !important}'
     + '.app-shell{display:block !important}.page{margin:0 !important;width:auto !important}'
     + '.page-content{padding:16px 18px 28px !important}'
-    + ':root{--bg-0:#F7F5F5;--bg-1:#FFFFFF;--panel:#FFFFFF;--panel-2:#F3F2F2;--panel-3:#ECE9E9;'
+    + '.btn:hover,.btn-sm:hover{box-shadow:0 4px 12px rgba(20,26,34,0.12) !important}'
+    + '.onboard-row.done .onboard-check{color:#fff !important}';
+  const LIGHT_CSS = ':root{--bg-0:#F7F5F5;--bg-1:#FFFFFF;--panel:#FFFFFF;--panel-2:#F3F2F2;--panel-3:#ECE9E9;'
     + '--border:#E3E0E0;--border-soft:#ECE9E9;--text-0:#1B1F24;--text-1:#4B5460;--text-2:#6B7280;'
-    + '--blue:#1D4ED8;--blue-soft:rgba(29,78,216,0.10);--green:#0F766E;--green-2:#0B5D57;--green-soft:rgba(15,118,110,0.10);'
-    + '--yellow:#B45309;--yellow-soft:rgba(180,83,9,0.10);--teal:#0E7490;--teal-soft:rgba(14,116,144,0.10);'
+    + '--blue:#1F63BE;--blue-soft:rgba(31,99,190,0.10);--green:#15803D;--green-2:#166534;--green-soft:rgba(21,128,61,0.10);'
+    + '--yellow:#B45309;--yellow-soft:rgba(180,83,9,0.10);--teal:#1F63BE;--teal-soft:rgba(31,99,190,0.10);'
     + '--red:#B91C1C;--red-soft:rgba(185,28,28,0.10);--purple:#7E22CE;--purple-soft:rgba(126,34,206,0.10)}'
     + 'body{background:#F7F5F5 !important;color:#1B1F24;font-family:"IBM Plex Sans Thai",system-ui,sans-serif}'
-    + '.btn:hover,.btn-sm:hover{box-shadow:0 4px 12px rgba(20,26,34,0.12) !important}'
-    // ภาพฉากโรงงานพื้นมืด (หัวหน้า Home) คงตัวอักษรสีสว่างไว้
-    + '.scene-box{--text-0:#eef2f7;--text-1:#c3ccd8;--text-2:#9aa7b8;--border:#2a3545;--panel:#0e131c;--panel-2:#111826;--green:#22c55e;color:#eef2f7}';
+    // ปุ่มหลักสีเดียว ไม่ไล่ฟ้า-เขียว
+    + '.btn.primary{background:#1F63BE !important;color:#fff !important}.btn.primary:hover{background:#174E99 !important}'
+    + '#rpm-open{background:#fff !important;border:1px solid #1F63BE !important;color:#174E99 !important}'
+    + '.topic-banner{border-color:rgba(31,99,190,0.25) !important}.topic-banner .tb-title{color:#174E99 !important}'
+    + '.progress{background:#ECE9E9 !important}'
+    + '#twinFrame,.acr-frame{background:#EEF1F2 !important}'
+    // ภาพโรงงานหัวหน้า Home: เปลี่ยนจากฉากกลางคืนเป็นโทนสว่างเดียวกับทั้งหน้า
+    + '.scene-box{--green:#1F63BE;background:#E8EEF6 !important}#skyg stop:first-child{stop-color:#F6F8FB}#skyg stop:last-child{stop-color:#DEE7F2}'
+    + '#pgrid path{stroke:#D9E2EE}.scene-box svg g[fill]{fill:#BFCDE0}.scene-box svg g[stroke]{stroke:#9FB4D0}'
+    + '.scene-box span[style*="--green"]{color:#C4140C !important}'
+    + '.thumb-card .thumb{background:#E8EEF6 !important}';
+  // โหมดมืด: ใช้สีมืดเดิมของหน้านั้น เปลี่ยนแค่ปุ่ม/จุดเน้นให้เป็นน้ำเงินโลโก้
+  const DARK_CSS = ':root{--blue:#5C9DF5;--teal:#7DB2FB;color-scheme:dark}'
+    + '.btn.primary{background:#2F74D0 !important;color:#fff !important}.btn.primary:hover{background:#2562B5 !important}'
+    + '#rpm-open{background:transparent !important;border:1px solid #2F74D0 !important;color:#7DB2FB !important}'
+    + '.scene-box{--green:#7DB2FB}.scene-box span[style*="--green"]{color:#F0473D !important}';
+  const pageCss = () => BASE_CSS + (window.AecTheme && window.AecTheme.isDark() ? DARK_CSS : LIGHT_CSS);
+  // เปลี่ยนสีทันที ไม่ให้ปุ่มค่อยๆ ไล่จากธีมเดิม (ระหว่างไล่ พื้นปุ่มโปร่งใส อ่านไม่ออก)
+  function stylePage() {
+    let d = null;
+    try { d = pageFrame.contentDocument; } catch (e) {}
+    if (!d || !d.head || !d.body || pageFrame.getAttribute('src') === 'about:blank') return;
+    let st = d.getElementById('aec-visitor-css');
+    if (!st) { st = d.createElement('style'); st.id = 'aec-visitor-css'; d.head.appendChild(st); }
+    const still = d.createElement('style');
+    still.textContent = '*{transition:none !important}';
+    d.head.appendChild(still);
+    st.textContent = pageCss();
+    void d.body.offsetHeight;
+    setTimeout(() => still.remove(), 50);
+  }
+  window.addEventListener('aec-shell-theme', stylePage);
   pageFrame.addEventListener('load', () => {
     let d = null, file = '';
     try { d = pageFrame.contentDocument; file = d.location.pathname.split('/').pop() || ''; } catch (e) { return; }
@@ -292,11 +323,7 @@
     if (file === 'Login.html') { window.location.href = 'Login.html?next=Visitor.html'; return; }
     const target = FILE_TO_ROUTE[file];
     if (target && target !== route) { go(target, { keepFrame: !!ROUTES[target].file && ROUTES[target].file === file }); if (!ROUTES[target].file) return; }
-    try {
-      const st = d.createElement('style');
-      st.textContent = PAGE_CSS;
-      d.head.appendChild(st);
-    } catch (e) {}
+    try { stylePage(); } catch (e) {}
   });
 
   // ---------- มุมกล้อง / เต็มจอ ----------
@@ -437,6 +464,18 @@
     window.location.href = 'Login.html';
   });
 
+  // แอดมินที่เปิดหน้านี้ (บุ๊กมาร์กเก่า/ลิงก์ค้าง) -> พาไปหน้าผู้ดูแล
+  // ยกเว้นตั้งใจดูฝั่งผู้ใช้ (?as=user จากเมนูใน Console) หรือสแกน QR มาดูจุด (?focus=)
+  async function checkAdmin(token, hasFocus) {
+    try {
+      const res = await fetch('/api/me/role', { headers: { Authorization: 'Bearer ' + token } });
+      const role = res.ok ? await res.json() : null;
+      if (!role || !role.isAdmin) return;
+      if (hasFocus || new URLSearchParams(location.search).get('as') === 'user') $('toConsole').hidden = false;
+      else location.replace('Console.html');
+    } catch (e) {}
+  }
+
   // ---------- เริ่ม ----------
   (async function init() {
     let session = null;
@@ -450,6 +489,7 @@
     const focus = new URLSearchParams(location.search).get('focus');
     worldUrl = 'index.html' + (focus ? '?focus=' + encodeURIComponent(focus) : '');
     renderEvents();
+    checkAdmin(session.access_token, !!focus);
     // สแกน QR มาพร้อม ?focus= -> เข้าโลกเลย ไม่งั้นเริ่มที่หน้าข้อมูลโรงงาน
     go(location.hash.slice(1) || (focus ? 'metaverse' : 'home'));
     setInterval(poll, 700);

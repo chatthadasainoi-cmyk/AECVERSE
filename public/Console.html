@@ -25,8 +25,8 @@
 :root{
   --brand:#C4140C;
   --brand-dark:#9E100A;
-  --action:#0F766E;
-  --action-dark:#0B5D57;
+  --action:#1F63BE;
+  --action-dark:#174E99;
   --alarm:#B91C1C;
   --bg:#F4F1F1;
   --card:#FFFFFF;
@@ -34,7 +34,7 @@
   --ink:#1B1F24;
   --ink-2:#4B5460;
   --ink-3:#6B7280;
-  --world:#1F2630;
+  --world:#E9EDEE;
   --radius:14px;
   --top-h:60px;
 }
@@ -46,7 +46,7 @@ body{
   display:flex;flex-direction:column;overflow:hidden;
 }
 button{font-family:inherit;}
-:focus-visible{outline:3px solid rgba(15,118,110,0.4);outline-offset:2px;}
+:focus-visible{outline:3px solid rgba(31,99,190,0.4);outline-offset:2px;}
 
 /* ---------- หัวเว็บ ---------- */
 .top{
@@ -121,7 +121,7 @@ button{font-family:inherit;}
 
 /* ---------- พื้นที่หลัก ---------- */
 .work{flex:1;min-height:0;display:flex;gap:0;padding:14px;}
-.world{
+.world{border:1px solid var(--line);
   flex:1 1 auto;min-width:0;position:relative;
   background:var(--world);border-radius:var(--radius);overflow:hidden;
 }
@@ -131,15 +131,15 @@ button{font-family:inherit;}
 .world iframe{flex:1;min-height:0;height:auto;}
 .world-bar{
   flex-shrink:0;height:44px;display:flex;align-items:center;justify-content:space-between;gap:10px;
-  padding:0 8px 0 14px;background:#161C24;border-bottom:1px solid #2A323D;color:#C9D2DD;font-size:12.5px;font-weight:600;
+  padding:0 8px 0 14px;background:#fff;border-bottom:1px solid var(--line);color:var(--ink);font-size:12.5px;font-weight:600;
 }
-.world .view-chips{display:flex;gap:2px;padding:3px;border-radius:10px;background:rgba(255,255,255,0.06);}
-.view-chips .tab{height:30px;padding:0 10px;border-radius:7px;color:#C9D2DD;font-size:12px;}
-.view-chips .tab:hover{background:rgba(255,255,255,0.08);color:#fff;}
-.view-chips .tab.active{background:#fff;color:var(--ink);}
+.world .view-chips{display:flex;gap:2px;padding:3px;border-radius:10px;background:#EFEBEB;}
+.view-chips .tab{height:30px;padding:0 10px;border-radius:7px;color:var(--ink-2);font-size:12px;}
+.view-chips .tab:hover{background:transparent;color:var(--ink);}
+.view-chips .tab.active{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(20,26,34,0.14);}
 .world-off{
   position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;
-  color:#C9D2DD;font-size:14px;text-align:center;padding:20px;
+  color:var(--ink-2);font-size:14px;text-align:center;padding:20px;
 }
 
 .split{
@@ -193,6 +193,8 @@ body[data-mode="full"] .panel{width:auto;flex:1 1 auto;max-width:none;}
 }
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 </style>
+<link rel="stylesheet" href="shell-dark.css">
+<script src="shell-theme.js"></script>
 </head>
 <body data-mode="world">
 
@@ -215,6 +217,9 @@ body[data-mode="full"] .panel{width:auto;flex:1 1 auto;max-width:none;}
     </nav>
 
     <div class="top-right topbar-right">
+      <button type="button" class="icon-btn" id="themeBtn" title="เปลี่ยนเป็นโหมดมืด" aria-label="เปลี่ยนเป็นโหมดมืด">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 010 18z" fill="currentColor"/></svg>
+      </button>
       <button type="button" class="icon-btn" title="การแจ้งเตือน" aria-label="การแจ้งเตือน">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
       </button>
@@ -222,8 +227,8 @@ body[data-mode="full"] .panel{width:auto;flex:1 1 auto;max-width:none;}
         <button type="button" class="me-btn" id="meBtn" aria-haspopup="true" aria-expanded="false" aria-label="บัญชีของฉัน">··</button>
         <div class="me-menu" id="meMenu" hidden>
           <div class="me-head"><b id="meEmail">—</b><span id="meRole">กำลังโหลด...</span></div>
-          <button type="button" data-route="settings">⚙️ ตั้งค่า</button>
-          <a href="Dashboard.html">↩ กลับไปหน้าแบบเดิม</a>
+          <button type="button" data-route="settings">ตั้งค่า</button>
+          <a href="Visitor.html?as=user">ดูหน้าฝั่งผู้ใช้</a>
           <button type="button" id="logoutBtn">ออกจากระบบ</button>
         </div>
       </div>
@@ -261,9 +266,6 @@ body[data-mode="full"] .panel{width:auto;flex:1 1 auto;max-width:none;}
     <section class="panel" id="panel" aria-labelledby="panelTitle">
       <div class="panel-head">
         <h2 id="panelTitle">—</h2>
-        <button type="button" class="icon-btn" id="themeBtn" title="สลับพื้นสว่าง/มืดของหน้านี้" aria-label="สลับพื้นสว่างหรือมืด">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 010 18z" fill="currentColor"/></svg>
-        </button>
         <button type="button" class="icon-btn" id="expandBtn" title="ขยายเต็มพื้นที่" aria-label="ขยายเต็มพื้นที่" aria-pressed="false">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
         </button>

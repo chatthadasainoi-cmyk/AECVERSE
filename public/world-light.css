@@ -1,0 +1,116 @@
+/* ธีมสว่างของโลก 3D / Digital Twin — ทำงานเฉพาะเมื่อ world-light.js ใส่ class aec-light
+   สีตามโลโก้: ปุ่มน้ำเงินสีเดียว (#1F63BE) แดง = แบรนด์/เหตุฉุกเฉิน ส้ม = เตือน */
+html.aec-light{
+  --bg-0:#EEF1F2;--bg-1:#F7F5F5;--panel:#FFFFFF;--panel-2:#F3F2F2;
+  --border:#DEDADA;--border-soft:#ECE9E9;
+  --text-0:#1B1F24;--text-1:#4B5460;--text-2:#6B7280;
+  --blue:#1F63BE;--blue-soft:rgba(31,99,190,0.10);
+  --green:#15803D;--green-soft:rgba(21,128,61,0.10);
+  --yellow:#B45309;--yellow-soft:rgba(180,83,9,0.10);
+  --red:#B91C1C;--red-soft:rgba(185,28,28,0.08);
+  --purple:#7E22CE;--purple-soft:rgba(126,34,206,0.08);
+  --cyan:#1F63BE;--cyan-soft:rgba(31,99,190,0.10);
+  color-scheme:light;
+}
+html.aec-light body{font-family:"IBM Plex Sans Thai","Inter",system-ui,sans-serif;}
+
+/* แผงลอยบนฉาก 3D */
+html.aec-light :is(.col-toggle,.gf-panel),
+html.aec-light :is(#tour-exit,#view-dock,#plant-dock,#top-zoom,#chat-overlay,#process-panel,#tour-left-fs,#load-chip){
+  background:rgba(255,255,255,0.94);border-color:var(--border);color:var(--text-1);
+  box-shadow:0 6px 20px rgba(20,26,34,0.12);
+}
+html.aec-light #tour-left-fs{border-left-color:var(--yellow);}
+html.aec-light #process-panel{border-left-color:var(--blue);}
+html.aec-light .col-toggle:hover{background:#fff;color:var(--text-0);}
+html.aec-light :is(#tour-exit:hover,#tour-exit:focus-visible){background:#FDECEC;border-color:#E5A3A3;color:var(--red);}
+html.aec-light .gf-hud{color:var(--text-0);}
+html.aec-light .gf-toast{border-left-color:var(--k);}
+html.aec-light #gf-objective.done{border-color:#1F63BE;}
+html.aec-light #gf-objective.expired{border-color:#B91C1C;}
+html.aec-light #gf-objective .gf-bar i{background:#1F63BE;}
+html.aec-light #voice-mixer{background:#F7F5F5;}
+html.aec-light #canvas-large-model-prompt{background:rgba(247,245,245,0.92);}
+html.aec-light .chat-msg.chat-alert{background:#FDECEC;color:#7F1D1D;}
+
+/* ตัวอักษรฟ้าอ่อน/ชมพูอ่อนที่ออกแบบไว้สำหรับพื้นมืด */
+html.aec-light :is(.btn,.btn:hover,.info-tag,.mesh-item:hover,.slider-val,.slider-row input[type="number"],.method-tag,.btn-edit-trigger,.telemetry-val,.model-lib-row .mlr-use-btn,.btn-place-point,.marker-slider-value,.marker-pick-radius,.marker-shape-btn.sel,.mobile-action-btn,.ati-bar.tone-info>.ati-bar-h){color:#174E99;}
+html.aec-light :is(.btn,.info-tag,.method-tag,.btn-edit-trigger,.btn-place-point,.marker-pick-radius,.marker-shape-btn.sel,.model-lib-row .mlr-use-btn){border-color:rgba(31,99,190,0.35);background:rgba(31,99,190,0.08);}
+html.aec-light .btn:hover{background:rgba(31,99,190,0.16);}
+html.aec-light .mobile-action-btn{background:rgba(255,255,255,0.9) !important;border-color:rgba(31,99,190,0.5) !important;box-shadow:0 4px 12px rgba(20,26,34,0.18);}
+html.aec-light :is(.marker-slider,.vm-vol){accent-color:#1F63BE;}
+html.aec-light :is(.panel-action-btn.walk-active,.tag-green .badge,#hud-measure.measure-on .key-badge,#hud-voice.mic-on .key-badge){color:#fff;}
+html.aec-light .panel-action-btn:hover{filter:brightness(0.97);border-color:#BDB7B7;}
+html.aec-light .btn-save{background:#1F63BE;color:#fff;}
+html.aec-light .btn-save:hover{background:#174E99;filter:none;}
+html.aec-light :is(#btn-set-marker,#btn-try-type){background:rgba(31,99,190,0.08) !important;border-color:rgba(31,99,190,0.35) !important;color:#174E99 !important;}
+html.aec-light :is(.btn-safety-zone,.hud-safety-zone){color:#92400E;}
+html.aec-light .btn-safety-zone{border-color:rgba(180,83,9,0.5);}
+html.aec-light :is(.btn-emergency,.hud-emergency,.marker-sos-toggle.on,.mk-btn.sos,.ati-emg .e-h,.ati-emg .e-sum){color:#B91C1C;}
+html.aec-light .btn-emergency{background:#FDECEC;}
+html.aec-light .btn-emergency.calling{background:#B91C1C;color:#fff;}
+html.aec-light .ati-emg .e-msg.ok{color:#174E99;}
+html.aec-light .ati-emg .e-msg.warn{color:#92400E;}
+html.aec-light .ati-emg .e-msg.bad{color:#B91C1C;}
+html.aec-light .ati-sw .knobwrap{background:#C9CDD3;}
+html.aec-light .ati-sw.on .knobwrap{background:#1F63BE;}
+html.aec-light .ati-step .s-n{background:#ECE9E9;}
+html.aec-light .ati-step.done .s-n{background:#1F63BE;color:#fff;}
+html.aec-light :is(.type-modal,#ati-card){box-shadow:0 24px 64px rgba(20,26,34,0.25);}
+html.aec-light ::-webkit-scrollbar-thumb{background:#CBC6C6;}
+
+/* หน้ากดเริ่มสำรวจ */
+html.aec-light #world-lobby .lobby-blur{background:rgba(238,241,242,0.62);}
+html.aec-light .lobby-inner{background:rgba(255,255,255,0.96);border-color:var(--border);box-shadow:0 18px 50px rgba(20,26,34,0.18);}
+html.aec-light .lobby-title{color:#1B1F24;}
+html.aec-light .lobby-title span{background:none;color:#C4140C;}
+html.aec-light :is(.lobby-sub,.lobby-status){color:#6B7280;}
+html.aec-light .lobby-status.bad{color:#B91C1C;}
+html.aec-light .lobby-label{color:#4B5460;}
+html.aec-light .lobby-input{background:#fff;border-color:#CFCACA;color:#1B1F24;}
+html.aec-light .lobby-input:focus{border-color:#1F63BE;box-shadow:0 0 0 3px rgba(31,99,190,0.15);}
+html.aec-light .lobby-start{background:#1F63BE;color:#fff;}
+html.aec-light :is(.lobby-progress,#load-chip .lc-bar) i{background:#1F63BE;}
+html.aec-light .lobby-action{background:#fff;border-color:rgba(31,99,190,0.45);color:#174E99;}
+html.aec-light #load-chip .lc-btn{background:#1F63BE;}
+
+/* คู่มือ (guide.js) */
+html.aec-light .agd-modal{background:#fff;border-color:var(--border);}
+html.aec-light :is(.agd-nav,.agd-foot,.agd-b.ghost,.agd-b.input,.agd-b.listitem,.agd-b.check){background:#F7F5F5;border-color:var(--border);}
+html.aec-light :is(.agd-head,.agd-row){border-color:var(--border);}
+html.aec-light :is(.agd-head h3,.agd-content h4,.agd-x:hover,.agd-nav button:hover,.agd-b,.agd-b.listitem,.agd-b.check){color:#1B1F24;}
+html.aec-light :is(.agd-nav button,.agd-intro,.agd-desc,.agd-foot label,.agd-tip){color:#4B5460;}
+html.aec-light :is(.agd-nav button:hover,.agd-x:hover,.agd-b,.agd-seg,.agd-slider){background:#EFEBEB;border-color:var(--border);}
+html.aec-light .agd-nav button.on{background:rgba(31,99,190,0.10);color:#174E99;border-left-color:#1F63BE;}
+html.aec-light .agd-fab{background:#fff;border-color:var(--border);color:#4B5460;}
+html.aec-light .agd-fab:hover{color:#1B1F24;border-color:#BDB7B7;}
+html.aec-light #aec-guide-overlay{background:rgba(27,31,36,0.45);}
+html.aec-light .agd-tip{background:rgba(31,99,190,0.08);border-left-color:#1F63BE;}
+html.aec-light .agd-video{background:#F7F5F5;border-color:#CFCACA;}
+html.aec-light :is(.agd-foot button,.agd-b.primary,.agd-seg span:first-child){background:#1F63BE;color:#fff;border-color:#1F63BE;}
+html.aec-light .agd-slider::after{background:#1F63BE;}
+html.aec-light .agd-fab::after{background:#fff;border-color:var(--border);color:#4B5460;}
+
+/* ---------- โหมดมืด (aec-dark) ใช้สีมืดเดิม เปลี่ยนแค่จุดเน้นให้เป็นสีโลโก้ ---------- */
+html.aec-dark{--blue:#2F74D0;--cyan:#7DB2FB;--cyan-soft:rgba(47,116,208,0.18);color-scheme:dark;}
+html.aec-dark :is(.lobby-start,.btn-save,.agd-foot button,.agd-b.primary){background:#2F74D0;color:#fff;}
+html.aec-dark .lobby-title span{background:none;color:#F0473D;}
+html.aec-dark .lobby-input:focus{border-color:#2F74D0;box-shadow:0 0 0 3px rgba(47,116,208,0.25);}
+html.aec-dark :is(.lobby-progress,#load-chip .lc-bar) i{background:#2F74D0;}
+html.aec-dark .panel-head h3 svg{color:#7DB2FB;}
+/* แบบทดสอบ (quiz-popup.js ออกแบบเป็นพื้นสว่าง) */
+html.aec-dark #aec-quiz{color:#EEF2F7;}
+html.aec-dark #aec-quiz .aq-card{background:#0B0F17;}
+html.aec-dark #aec-quiz :is(.aq-head,.aq-x,.aq-opt,.aq-btn,.aq-fact,input.aq-in,.aq-item){background:#141B26;border-color:#2A3545;color:#EEF2F7;}
+html.aec-dark #aec-quiz :is(.aq-x:hover,.aq-btn:hover){background:#1F2937;}
+html.aec-dark #aec-quiz :is(.aq-time,.aq-step,.aq-note,.aq-fact span,.aq-ring span){color:#B3BECC;}
+html.aec-dark #aec-quiz .aq-time b{color:#EEF2F7;}
+html.aec-dark #aec-quiz .aq-opt[aria-checked="true"]{border-color:#2F74D0;background:rgba(47,116,208,0.2);}
+html.aec-dark #aec-quiz .aq-btn.primary{background:#2F74D0;border-color:#2F74D0;color:#fff;}
+html.aec-dark #aec-quiz .aq-btn.primary:hover{background:#2562B5;}
+html.aec-dark #aec-quiz .aq-link{color:#7DB2FB;}
+html.aec-dark #aec-quiz :is(.aq-ring,.aq-badge){background:rgba(34,197,94,0.14);color:#4ADE80;}
+html.aec-dark #aec-quiz :is(.aq-ring,.aq-badge).bad{background:rgba(245,158,11,0.14);color:#FBBF24;}
+html.aec-dark #aec-quiz :is(.aq-err,.aq-time.warn b,.aq-item.wrong i){color:#F87171;}
+html.aec-dark :is(#plant-dock,#tour-exit){background:rgba(11,15,23,0.92);color:#B3BECC;}
+html.aec-dark #plant-dock .dock-chip{color:#9AA7B8;}
