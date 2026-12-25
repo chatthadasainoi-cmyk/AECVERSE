@@ -63,7 +63,8 @@ window.AecVR = (function () {
         font-family:inherit;font-size:12.5px;font-weight:600;color:#7DB2FB;text-decoration:underline;text-underline-offset:3px;}
       #lobby-flat.on{display:block;}
       html.aec-light #lobby-flat{color:#174E99;}
-      html.aec-headset.aec-playing #vr-enter{display:inline-flex;top:14px;right:auto;left:50%;transform:translateX(-50%);min-height:44px;padding:0 20px;font-size:14px;}
+      #lobby-home{display:inline-flex;align-items:center;min-height:44px;margin-top:8px;padding:0 12px;font-size:13.5px;font-weight:600;color:#7DB2FB;text-underline-offset:3px;}
+      html.aec-light #lobby-home{color:#174E99;}
       #vr-gate{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(6,9,14,.6);}
       #vr-gate[hidden]{display:none;}
       #vr-gate .vg-card{width:min(420px,100%);padding:26px 24px 20px;border-radius:12px;background:#141A23;border:1px solid #2A3442;color:#EEF2F7;font-family:inherit;}
@@ -129,7 +130,7 @@ window.AecVR = (function () {
   }
 
   // แว่นที่เปิดเบราว์เซอร์ในตัว (ไม่ได้ต่อคอม) แรงพอๆ กับมือถือ ต้องใช้โมเดลฉบับเบาตั้งแต่โหลด
-  const isStandalone = () => /OculusBrowser|Quest|Pico|Wolvic|Firefox Reality|VIVE|VR Browser|Mobile VR/i.test(navigator.userAgent);
+  const isStandalone = () => !!window.AEC_HEADSET;      // headset.js
 
   // มือถือ Android ตอบว่า "รองรับ VR" ด้วย (แบบสอดในกล่องกระดาษ) ถ้าเชื่อตามนั้นคนใช้มือถือจะถูกพาเข้า VR หมด
   // จึงนับเฉพาะเบราว์เซอร์ในแว่น กับคอมที่ต่อแว่นอยู่ — อยากใช้มือถือใส่แว่นให้เปิดด้วย ?vr=1
@@ -151,7 +152,7 @@ window.AecVR = (function () {
       vrSupported = !!yes;
       // ไม่รองรับ = ไม่ต้องมีปุ่ม
       if (btn) btn.classList.toggle('on', vrSupported && typeof VIEWER_MODE !== 'undefined' && VIEWER_MODE);
-      document.getElementById('lobby-flat')?.classList.toggle('on', vrSupported || isStandalone());
+      document.getElementById('lobby-flat')?.classList.toggle('on', vrSupported && !isStandalone());
       return vrSupported;
     };
     if (!navigator.xr || !navigator.xr.isSessionSupported || !isHeadsetDevice()) return Promise.resolve(show(false));
@@ -821,8 +822,7 @@ window.AecVR = (function () {
   let ticket = 0;                 // เปลี่ยนเลข = ผู้ใช้เลิกรอแล้ว ถ้าแว่นอนุญาตทีหลังให้ปิดทิ้ง
 
   // ---------- หน้าขออนุญาต ----------
-  // เดิมแว่นไม่ให้เข้า VR ก็เปิดแบบหน้าเว็บให้เงียบๆ คนใส่แว่นจึงนึกว่าอยู่ใน VR แล้วเดินไม่ได้
-  // ตอนนี้บอกทุกครั้งว่ากำลังรออะไร เข้าไม่ได้เพราะอะไร และให้เลือกเอง
+  // บอกทุกครั้งว่ากำลังรออะไร และเข้าไม่ได้เพราะอะไร ในแว่นไม่มีทางเลือก "เดินบนจอ" (มีเฉพาะคอมที่ต่อแว่น)
   let gateTimer = 0;
   function gate(title, text, tech, buttons) {
     let el = document.getElementById('vr-gate');
@@ -867,22 +867,37 @@ window.AecVR = (function () {
     const v = document.getElementById('vr-enter');
     if (v) v.classList.remove('busy');
   }
+  const FLAT = ['เดินบนจอธรรมดาแทน', goFlat];
   function gateAsking() {
-    const FLAT = ['เดินบนจอธรรมดาแทน', goFlat];
     const text = 'ถ้าแว่นขึ้นหน้าต่างถาม ให้กด "อนุญาต" (Allow) แล้วโลก 3D จะล้อมรอบตัวคุณ';
-    gate('กำลังขอเข้าโหมด VR', text, '', []);
-    gateTimer = setTimeout(() => { if (entering) gate('กำลังขอเข้าโหมด VR', text, 'รอนานแล้วยังไม่มีอะไรขึ้น กดปุ่มข้างล่างเพื่อเดินชมไปก่อนได้', [FLAT]); }, 8000);
+    gate('กำลังเข้าโหมด VR', text, '', []);
+    gateTimer = setTimeout(() => {
+      if (!entering) return;
+      report('waiting', null);
+      gate('กำลังเข้าโหมด VR', text, 'รอนานแล้วยังไม่มีอะไรขึ้น ลองโหลดหน้านี้ใหม่แล้วกดเข้าอีกครั้ง', [['โหลดหน้านี้ใหม่', () => location.reload(), true]].concat(isStandalone() ? [] : [FLAT]));
+    }, 10000);
   }
-  function gateFailed(err) {
+  function gateFailed(err, granted) {
     const name = (err && err.name) || '';
     const text = !navigator.xr ? 'เบราว์เซอร์นี้ไม่มีโหมด VR ในแว่น Quest ให้เปิดเว็บด้วย Meta Quest Browser'
+      : granted ? 'แว่นอนุญาตแล้ว แต่เริ่มภาพในแว่นไม่สำเร็จ ลองอีกครั้ง ถ้ายังไม่ได้ให้ปิดแท็บอื่นแล้วโหลดหน้านี้ใหม่'
       : name === 'InvalidStateError' ? 'มีหน้า VR อื่นเปิดค้างอยู่ ปิดแท็บอื่นในแว่นก่อน แล้วลองอีกครั้ง'
       : 'แว่นยังไม่อนุญาตให้เว็บนี้ใช้ VR ถ้าเคยกดไม่อนุญาตไว้ ให้กดไอคอนข้างช่องที่อยู่เว็บ เปิดสิทธิ์ VR (Virtual reality) แล้วลองอีกครั้ง';
     const buttons = [['ลองเข้า VR อีกครั้ง', () => { closeGate(); enter(); }, true]];
-    // บางเครื่องไม่ยอมให้หน้าที่ซ้อนอยู่ข้างในเข้า VR เปิดโลกเป็นหน้าเต็มแทน
-    if (window.self !== window.top) buttons.push(['เปิดโลกเต็มหน้าแล้วลองใหม่', () => { window.top.location.href = 'index.html' + location.search; }]);
-    buttons.push(['เดินบนจอธรรมดาแทน', goFlat]);
+    if (isStandalone()) buttons.push(['โหลดหน้านี้ใหม่', () => location.reload()]);
+    else buttons.push(FLAT);
     gate('ยังเข้าโหมด VR ไม่ได้', text, 'สาเหตุจากแว่น: ' + (name ? name + ' · ' : '') + ((err && err.message) || 'ไม่ทราบ'), buttons);
+  }
+
+  // ส่งผลการเข้า VR ไปที่ log ของ server — บนแว่นเปิดดู console ไม่ได้ ไม่มีชื่อหรือบัญชีผู้ใช้ติดไป
+  function report(stage, err, note) {
+    if (!isStandalone()) return;
+    const ua = navigator.userActivation;
+    try {
+      fetch('/api/vr-report', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        stage, error: err ? (err.name || '') + ': ' + (err.message || err) : '', note: note || '',
+        framed: window.self !== window.top, xr: !!navigator.xr, supported: vrSupported, active: ua ? ua.isActive : null }) }).catch(() => {});
+    } catch (e) { /* แค่ log */ }
   }
 
   // ขอแบบเต็มก่อน ถ้าแว่นไม่รับ (เช่นไม่ให้ใช้มือเปล่า) ขอแบบน้อยที่สุดอีกครั้ง
@@ -903,7 +918,7 @@ window.AecVR = (function () {
     const fromLobby = typeof lobbyActive !== 'undefined' && lobbyActive;
     const lobbyBtn = fromLobby ? document.getElementById('lobby-start') : null;
     if (lobbyBtn) lobbyBtn.disabled = true;
-    let s = null, failed = null;
+    let s = null, failed = null, granted = false;
     const mine = ++ticket;
     gateAsking();
     const btn = document.getElementById('vr-enter');
@@ -918,6 +933,7 @@ window.AecVR = (function () {
 
       s = await askSession();
       if (mine !== ticket) { const late = s; s = null; late.end().catch(() => {}); return; }
+      granted = true;
       s.addEventListener('end', onEnded);
       // ลำดับสำคัญ: ต้องตั้งลูปก่อน setSession — three หยุดลูปของหน้าจอให้เองตอนเริ่ม session
       // ถ้าตั้งทีหลังจะมีสองลูปวิ่งพร้อมกัน (จอ + แว่น) ภาพในแว่นกระตุก
@@ -957,6 +973,7 @@ window.AecVR = (function () {
       camera.rotation.set(0, 0, 0);
 
       closeGate();
+      report('entered', null);
       document.getElementById('vr-hint')?.classList.add('on');
       if (btn) { btn.classList.remove('busy'); btn.querySelector('span').textContent = 'ออกจากโหมด VR'; }
       say('เข้าโหมด VR แล้ว — ดันจอยเพื่อเดิน · จอยขวาโยกข้างหันตัว · ไกชี้พื้นวาร์ป ชี้อุปกรณ์ดูข้อมูล');
@@ -970,12 +987,15 @@ window.AecVR = (function () {
     } finally {
       if (mine === ticket) { entering = false; if (lobbyBtn) lobbyBtn.disabled = false; }
     }
-    if (failed && mine === ticket) gateFailed(failed);
+    if (failed && mine === ticket) { report(granted ? 'start-failed' : 'refused', failed); gateFailed(failed, granted); }
   }
 
   function onEnded() {
     if (!window.AEC_XR_ACTIVE) return;
-    if (session) guard('รายงาน', reportTrouble);
+    if (session) {
+      guard('รายงาน', reportTrouble);
+      report('left', diag.err || null, Math.round((performance.now() - diag.at) / 1000) + 's ' + frames + 'f moved ' + Math.round(diag.moved) + ' warps ' + diag.warps);
+    }
     session = null;
     window.AEC_XR_ACTIVE = false;
     renderer.setAnimationLoop(null);
@@ -1005,7 +1025,7 @@ window.AecVR = (function () {
   }
 
   // startWorld() ถามก่อนเริ่ม: ปุ่ม "เริ่มสำรวจ" ควรเข้า VR ไหม
-  const takesStart = () => ready && !session && !entering && (vrSupported === true || isStandalone());   // ในแว่นลองขอเสมอ จะได้รู้สาเหตุถ้าเข้าไม่ได้
+  const takesStart = () => ready && !session && !entering && vrSupported === true;
 
   async function toggle() {
     if (session) { session.end().catch(() => {}); return; }
@@ -1025,6 +1045,11 @@ window.AecVR = (function () {
     ready = true;
     ensureDolly();
     mountButton();
+    // เตรียมการ์ดจอให้พร้อมใช้กับแว่นตั้งแต่ก่อนโหลดโมเดล ไม่ต้องไปสลับตอนเพิ่งเข้า VR
+    if (isStandalone()) {
+      const gl = renderer.getContext();
+      if (gl.makeXRCompatible) gl.makeXRCompatible().catch(e => report('gpu', e));
+    }
     // เจอแว่นแล้ว: เตรียมฉากเบาไว้ก่อน กดเริ่มแล้วจะได้เข้าทันที
     setInterval(() => { if (vrSupported && !session && !entering && window.AecVrScene) window.AecVrScene.prepare(!isStandalone()); }, 1500);
   }
