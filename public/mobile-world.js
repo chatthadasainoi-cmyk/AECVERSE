@@ -164,7 +164,7 @@
   }
 
   // ปุ่มมุมกล้อง/ภารกิจลอยอยู่บน iframe ของหน้าหลัก จึงทับหน้าต่างในโลกได้ -> บอกให้หลบตอนมีหน้าต่างเปิดอยู่
-  const COVERS = ['type-selector-overlay', 'marker-editor-overlay', 'ati-overlay', 'aec-creator-modal', 'aec-quiz', 'aec-guide-overlay', 'pm-shade'];
+  const COVERS = ['type-selector-overlay', 'marker-editor-overlay', 'ati-overlay', 'aec-creator-modal', 'aec-quiz', 'aec-guest-ask', 'aec-guide-overlay', 'pm-shade'];
   let covered = false;
   if (window.parent !== window) setInterval(() => {
     const now = isPhone() && COVERS.some(id => { const el = document.getElementById(id); return !!el && !el.hasAttribute('data-host') && getComputedStyle(el).display !== 'none'; });

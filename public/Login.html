@@ -13,7 +13,6 @@
   <!--
     หน้า Login ธีมแดง AE&C (ตามแบบ LoginRed ของทีม)
     logic การล็อกอินเหมือนหน้าเดิมทุกอย่าง — เปลี่ยนแค่หน้าตา + เพิ่มกด Enter เพื่อเข้าสู่ระบบ + สลับภาษา TH/EN
-    หน้าเดิมยังเปิดได้ที่ Login-classic.html (ไว้เทียบ/ถอยกลับ)
   -->
   <link rel="stylesheet" href="ui-polish.css">
   <link rel="stylesheet" href="auth.css">
@@ -62,7 +61,7 @@
             <span class="tag" id="previewTag" data-i18n="previewTag">ภาพตัวอย่างโรงงาน</span>
           </div>
           <h2 id="demoTitle" data-i18n="demoTitle">รับชมโมเดลตัวอย่าง</h2>
-          <p class="demo-text" data-i18n="demoText">ดูโรงงานก๊าซชีวภาพในรูปแบบ 3D หมุนและสำรวจอุปกรณ์ก่อนเข้าใช้งานจริง</p>
+          <p class="demo-text" data-i18n="demoText">เดินชมโรงงานก๊าซชีวภาพแบบ 3D ได้เลยโดยไม่ต้องมีบัญชี ส่วนแบบทดสอบและเครื่องมือต้องเข้าสู่ระบบ</p>
           <button type="button" class="btn-outline" id="demoBtn" onclick="startDemoTour()" data-i18n="demoButton">เริ่มทัวร์ตัวอย่าง</button>
         </section>
 
@@ -117,18 +116,16 @@
   // ---------- ภาษา (จำไว้ในเครื่อง) ----------
   const I18N = {
     th: { welcome:'ยินดีต้อนรับ', heading:'เข้าสู่ AEC VERSE', previewTag:'ภาพตัวอย่างโรงงาน', playAria:'เล่นโมเดล 3D ตัวอย่าง', previewLoading:'กำลังโหลดโมเดล 3D...', stop:'หยุด',
-          demoTitle:'รับชมโมเดลตัวอย่าง', demoText:'ดูโรงงานก๊าซชีวภาพในรูปแบบ 3D หมุนและสำรวจอุปกรณ์ก่อนเข้าใช้งานจริง', demoButton:'เริ่มทัวร์ตัวอย่าง',
+          demoTitle:'รับชมโมเดลตัวอย่าง', demoText:'เดินชมโรงงานก๊าซชีวภาพแบบ 3D ได้เลยโดยไม่ต้องมีบัญชี ส่วนแบบทดสอบและเครื่องมือต้องเข้าสู่ระบบ', demoButton:'เริ่มทัวร์ตัวอย่าง',
           staff:'เจ้าหน้าที่เข้าสู่ระบบ', email:'อีเมล', password:'รหัสผ่าน', emailPh:'name@company.com', passwordPh:'กรอกรหัสผ่าน',
           remember:'จดจำฉันไว้', forgot:'ลืมรหัสผ่าน?', signIn:'เข้าสู่ระบบ', signingIn:'กำลังเข้าสู่ระบบ...', signedIn:'✓ สำเร็จ กำลังพาเข้าสู่ระบบ...',
           google:'เข้าสู่ระบบด้วย Google', noAccount:'ยังไม่มีบัญชี?', signUp:'สมัครสมาชิก', partner:'พัฒนาร่วมกับ',
-          demoNeedLogin:'ทัวร์โรงงานต้องเข้าสู่ระบบก่อน — กรอกอีเมลและรหัสผ่านด้านล่าง แล้วระบบจะพาไปหน้าทัวร์ให้ทันที',
           showPw:'แสดงรหัสผ่าน', hidePw:'ซ่อนรหัสผ่าน', title:'AEC VERSE — เข้าสู่ระบบ' },
     en: { welcome:'Welcome', heading:'Sign in to AEC VERSE', previewTag:'Plant preview', playAria:'Play the 3D demo model', previewLoading:'Loading the 3D model...', stop:'Stop',
-          demoTitle:'Preview the demo model', demoText:'Explore the biogas plant in 3D, rotate it and look at the equipment before you start.', demoButton:'Start demo tour',
+          demoTitle:'Preview the demo model', demoText:'Walk through the 3D biogas plant without an account. Quizzes and tools need you to sign in.', demoButton:'Start demo tour',
           staff:'Staff sign in', email:'Email', password:'Password', emailPh:'name@company.com', passwordPh:'Enter your password',
           remember:'Remember me', forgot:'Forgot password?', signIn:'Sign in', signingIn:'Signing in...', signedIn:'✓ Signed in, taking you there...',
           google:'Sign in with Google', noAccount:'No account yet?', signUp:'Sign up', partner:'Developed with',
-          demoNeedLogin:'The plant tour needs an account. Sign in below and we will take you straight to the tour.',
           showPw:'Show password', hidePw:'Hide password', title:'AEC VERSE — Sign in' }
   };
   let LANG = 'th';
@@ -235,29 +232,18 @@
     if (!saveData) setTimeout(playPreview, 300);
   });
 
-  // ปลายทางหลังล็อกอิน: ?next= จาก URL (เช่นสแกน QR) หรือหน้าทัวร์ ถ้าผู้ใช้กด "เริ่มทัวร์ตัวอย่าง" ก่อน
-  let pendingNext = null;
+  // ปลายทางหลังล็อกอิน: ?next= จาก URL (เช่นสแกน QR)
   function nextParamSuffix(){
-    const next = pendingNext || new URLSearchParams(location.search).get('next');
+    const next = new URLSearchParams(location.search).get('next');
     return next ? ('?next=' + encodeURIComponent(next)) : '';
   }
 
-  // ทัวร์ยังต้องล็อกอิน (ยังไม่มีโหมดผู้เยี่ยมชมแบบไม่ล็อกอิน) — ล็อกอินอยู่แล้วก็ไปเลย
-  // ไม่งั้นจำไว้ว่าจะไปทัวร์ แล้วพาไปกรอกฟอร์ม
+  // ทัวร์ตัวอย่าง: ยังไม่ล็อกอินก็เข้าได้เลยในฐานะผู้เยี่ยมชม (guest.js) ล็อกอินอยู่แล้วเข้าโลกจริง
   async function startDemoTour(){
-    const tourUrl = 'PublicVirtualTour.html';
-    try {
-      const { data: { session } } = await supabaseClient.auth.getSession();
-      if (session) {
-        if (window.aecNavigate) window.aecNavigate(tourUrl); else window.location.href = tourUrl;
-        return;
-      }
-    } catch (e) { /* เช็กไม่ได้ก็ให้ล็อกอินก่อน */ }
-    pendingNext = tourUrl;
-    showInfo('demoNeedLogin');
-    const email = document.getElementById('email');
-    email.focus();
-    if (email.scrollIntoView) email.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    let session = null;
+    try { session = (await supabaseClient.auth.getSession()).data.session; } catch (e) { /* ถือว่ายังไม่ล็อกอิน */ }
+    const url = session ? 'Visitor.html#metaverse' : 'Visitor.html?guest=1#metaverse';
+    if (window.aecNavigate) window.aecNavigate(url); else window.location.href = url;
   }
 
   async function handleSignIn(){
@@ -306,10 +292,7 @@
 
   async function handleOAuth(provider){
     try {
-      const { error } = await supabaseClient.auth.signInWithOAuth({
-        provider,
-        options: { redirectTo: window.location.origin + '/RoleRedirect.html' + nextParamSuffix() }
-      });
+      const { error } = await window.aecOAuth(provider, window.location.origin + '/RoleRedirect.html' + nextParamSuffix());
       if (error) showError(error.message);
     } catch (err) {
       showError(err && err.message);

@@ -197,10 +197,7 @@
 
   async function handleOAuth(provider){
     try {
-      const { error } = await supabaseClient.auth.signInWithOAuth({
-        provider,
-        options: { redirectTo: window.location.origin + '/RoleRedirect.html' }
-      });
+      const { error } = await window.aecOAuth(provider, window.location.origin + '/RoleRedirect.html');
       if (error) showError(error);
     } catch (err) {
       showError(err);

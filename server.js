@@ -2,14 +2,64 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const path = require('path');
+const crypto = require('crypto');
 const { createClient } = require('@supabase/supabase-js');
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: "*", methods: ["GET", "POST"] } });
+// ต่อ socket ได้เฉพาะจากหน้าเว็บของเราเอง (เดิม origin: "*" เว็บไหนก็ต่อเข้ามาได้)
+// ถ้าต้องเปิดให้โดเมนอื่นด้วย ใส่ env ALLOWED_ORIGINS=https://a.com,https://b.com
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map(x => x.trim().replace(/\/$/, '')).filter(Boolean);
+function originAllowed(req) {
+    const origin = req.headers.origin;
+    if (!origin) return true;                       // ไม่ใช่เบราว์เซอร์ — ยังต้องผ่านการตรวจ token เหมือนเดิม
+    if (ALLOWED_ORIGINS.includes(origin)) return true;
+    try {
+        const host = new URL(origin).host;
+        return host === req.headers.host || host === req.headers['x-forwarded-host'];
+    } catch (err) { return false; }
+}
+const io = new Server(server, {
+    cors: { origin: ALLOWED_ORIGINS.length ? ALLOWED_ORIGINS : false, methods: ['GET', 'POST'] },
+    allowRequest: (req, cb) => cb(null, originAllowed(req)),
+    maxHttpBufferSize: 256 * 1024
+});
 const PORT = process.env.PORT || 3000;
 
+app.disable('x-powered-by');
+app.set('trust proxy', 1);                          // อยู่หลัง proxy ของ Railway — ให้ req.ip เป็นของผู้ใช้จริง
+app.use((req, res, next) => {
+    res.set({
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'SAMEORIGIN',            // เว็บอื่นเอาหน้าเราไปซ้อนหลอกให้กดไม่ได้
+        'Content-Security-Policy': "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'",
+        'Referrer-Policy': 'strict-origin-when-cross-origin'
+    });
+    if (req.secure) res.set('Strict-Transport-Security', 'max-age=15552000');
+    next();
+});
+
+// จำกัดจำนวนคำขอต่อ IP — เผื่อไว้มากพอสำหรับทั้งห้องเรียนที่ออกเน็ตด้วย IP เดียวกัน
+const API_LIMIT_PER_MIN = 900;
+const apiHits = new Map();
+setInterval(() => apiHits.clear(), 60 * 1000).unref?.();
+app.use('/api', (req, res, next) => {
+    const c = (apiHits.get(req.ip) || 0) + 1;
+    apiHits.set(req.ip, c);
+    if (c > API_LIMIT_PER_MIN) return res.status(429).json({ error: 'มีคำขอมากเกินไป รอสักครู่แล้วลองใหม่' });
+    if (req.method === 'GET') res.set('Cache-Control', 'no-store');
+    next();
+});
+
 app.use(express.json());
+
+// หน้าเก่าที่เลิกใช้แล้ว — QR ที่พิมพ์ติดอุปกรณ์จริงกับบุ๊กมาร์กเดิมต้องยังเปิดได้
+const RETIRED_PAGES = { '/PublicVirtualTour.html': 'Visitor.html', '/Dashboard.html': 'Console.html', '/Login-classic.html': 'Login.html' };
+app.get(Object.keys(RETIRED_PAGES), (req, res) => {
+    const q = req.originalUrl.indexOf('?');
+    const query = q < 0 ? '' : req.originalUrl.slice(q);
+    res.redirect(302, '/' + RETIRED_PAGES[req.path] + query + (req.path === '/PublicVirtualTour.html' && !query ? '#metaverse' : ''));
+});
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'Login.html')));
 
@@ -18,14 +68,93 @@ app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'Login.ht
 // บน Railway เท่านั้น — ห้ามใส่ค่านี้ในโค้ดฝั่ง client เด็ดขาด เพราะ key นี้
 // เข้าถึง/แก้ไขบัญชีผู้ใช้ทุกคนได้ ไม่ใช่แค่ของตัวเอง)
 // ============================================================
-const SUPABASE_URL = 'https://hzlokmixfkfrmkuucfhg.supabase.co';
+const SUPABASE_URL = process.env.SUPABASE_URL || 'https://hzlokmixfkfrmkuucfhg.supabase.co';
 // anon key เป็น public key อยู่แล้ว (ฝังในโค้ดฝั่ง client ทุกหน้า) — ใช้ตรวจสอบ
-// access token ของผู้ใช้ (auth.getUser) ได้โดยไม่ต้องพึ่ง service role key
+// access token ของผู้ใช้ (auth.getUser) เท่านั้น ห้ามใช้อ่าน/เขียนไฟล์ข้อมูล
+// เพราะใครก็ก๊อป key นี้จากหน้าเว็บได้ (ดูหัวข้อ PRIVATE DATA STORE)
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh6bG9rbWl4Zmtmcm1rdXVjZmhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI1NzA5NTUsImV4cCI6MjA5ODE0Njk1NX0.DSj0c7XN979948Iq5rGmWqI9ddcbg56OmfKFin--Luo';
 const supabaseVerify = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const supabaseAdmin = process.env.SUPABASE_SERVICE_ROLE_KEY
     ? createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
     : null;
+
+// ============================================================
+// PRIVATE DATA STORE — ไฟล์ข้อมูลของระบบ (เฉลยข้อสอบ ใบสั่งงาน การแจ้งเตือน ฉาก ฯลฯ)
+// เดิมอยู่ใน bucket 'models' ซึ่งเปิดสาธารณะและเขียนได้ด้วย anon key ใครก็อ่านเฉลย
+// เขียนทับ หรือลบทิ้งได้ ตอนนี้อยู่ใน bucket ปิด เข้าได้ด้วย service role key ของ server เท่านั้น
+//
+// บูตครั้งแรกหลังอัปเดต: คัดลอกไฟล์เดิมมาไว้ที่ใหม่แล้วอ่านกลับมาตรวจว่าตรงกัน
+// ตัวสาธารณะเดิมไม่ลบให้เอง — ต้องลบเองตอนล็อก storage (ดู supabase/lock-storage.sql)
+// ไม่มี service key (เครื่อง dev) = ใช้ที่เดิม และเตือนใน log
+// ============================================================
+const MODEL_BUCKET = 'models';
+const DATA_BUCKET = 'app-data';
+const PUBLIC_MODELS_URL = `${SUPABASE_URL}/storage/v1/object/public/${MODEL_BUCKET}/`;
+const serviceHeaders = () => ({ apikey: process.env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}` });
+const dataWritable = new Set();      // อ่านสำเร็จแล้วเท่านั้นถึงเขียนได้ กันเอาค่าว่างไปทับของจริงตอนเน็ตสะดุด
+const dataWrites = new Map();        // file -> งานเขียนล่าสุด (เรียงคิว ไม่ให้ของเก่าทับของใหม่)
+if (!supabaseAdmin) console.warn('[SECURITY] ไม่ได้ตั้ง SUPABASE_SERVICE_ROLE_KEY — ข้อมูลจะอยู่ในที่เก็บสาธารณะ ใช้แบบนี้เฉพาะเครื่องทดสอบ');
+
+const dataBucketReady = (async () => {
+    if (!supabaseAdmin) return;
+    const { error } = await supabaseAdmin.storage.createBucket(DATA_BUCKET, { public: false });
+    if (error && !/exist/i.test(error.message || '')) console.warn('[DATA] สร้าง bucket ไม่สำเร็จ:', error.message);
+})().catch(err => console.warn('[DATA] สร้าง bucket ไม่สำเร็จ:', err.message));
+
+// คืน undefined = ไม่มีไฟล์นี้, โยน error = อ่านไม่สำเร็จ (คนละเรื่องกัน ห้ามปนกัน)
+async function fetchJson(url, headers) {
+    const res = await fetch(`${url}?t=${Date.now()}`, { headers, cache: 'no-store' });
+    if (res.ok) return res.json();
+    const body = await res.text();
+    if (res.status === 404 || /"statusCode":\s*"404"|not.?found/i.test(body)) return undefined;
+    throw new Error(`HTTP ${res.status}`);
+}
+const readPrivate = file => fetchJson(`${SUPABASE_URL}/storage/v1/object/authenticated/${DATA_BUCKET}/${file}`, serviceHeaders());
+
+async function putData(file, data) {
+    const [bucket, headers] = supabaseAdmin ? [DATA_BUCKET, serviceHeaders()] : [MODEL_BUCKET, { Authorization: `Bearer ${SUPABASE_ANON_KEY}` }];
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${bucket}/${file}`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json', 'x-upsert': 'true' },
+        body: JSON.stringify(data)
+    });
+    if (!res.ok) throw new Error((await res.text()).slice(0, 200));
+}
+
+async function readData(file) {
+    let lastErr;
+    for (const wait of [0, 1000, 3000, 8000]) {
+        if (wait) await new Promise(r => setTimeout(r, wait));
+        try {
+            const old = () => fetchJson(PUBLIC_MODELS_URL + file);
+            if (!supabaseAdmin) { const v = await old(); dataWritable.add(file); return v; }
+            await dataBucketReady;
+            let data = await readPrivate(file);
+            if (data === undefined) {
+                data = await old();
+                if (data !== undefined) {
+                    await putData(file, data);
+                    if (JSON.stringify(await readPrivate(file)) !== JSON.stringify(data)) throw new Error('คัดลอกแล้วอ่านกลับไม่ตรงกัน');
+                    console.log(`[DATA] คัดลอก ${file} ไปที่เก็บแบบปิดแล้ว`);
+                }
+            }
+            dataWritable.add(file);
+            return data;
+        } catch (err) { lastErr = err; }
+    }
+    console.error(`[DATA] อ่าน ${file} ไม่สำเร็จ จะยังไม่บันทึกทับจนกว่าจะเปิดเซิร์ฟเวอร์ใหม่:`, lastErr.message);
+    return undefined;
+}
+
+function writeData(file, data) {
+    if (!dataWritable.has(file)) { console.warn(`[DATA] ข้ามการบันทึก ${file} (ยังอ่านของเดิมไม่สำเร็จ)`); return Promise.resolve(false); }
+    const snapshot = JSON.parse(JSON.stringify(data));
+    const job = (dataWrites.get(file) || Promise.resolve())
+        .then(() => putData(file, snapshot)).then(() => true)
+        .catch(err => { console.warn(`[DATA] บันทึก ${file} ไม่สำเร็จ:`, err.message); return false; });
+    dataWrites.set(file, job);
+    return job;
+}
 
 // รายชื่ออีเมล admin ตั้งต้น (แก้ผ่าน env var บน Railway) — ใช้แก้ปัญหา
 // "ไข่กับไก่": ต้องมี admin คนแรกก่อนถึงจะมีใครมาโปรโมทคนอื่นผ่านหน้า User Management ได้
@@ -57,6 +186,9 @@ const canManageModel = user => userRole(user) === 'admin';
 // ปฏิเสธคำสั่งที่ไม่มีสิทธิ์ แล้วบอกกลับไปให้ client ขึ้นข้อความได้
 // สำคัญ: ต้องกันที่ฝั่ง server ด้วย ซ่อนปุ่มฝั่งหน้าเว็บอย่างเดียวไม่พอ
 // เพราะใครก็ยิง socket event ตรงมาเองได้จาก console
+// ห้องของคนที่ล็อกอินแล้ว: ชื่อผู้เล่น แชท แจ้งเตือน และเหตุฉุกเฉิน ส่งเข้าห้องนี้เท่านั้น
+// ผู้เยี่ยมชมโหมดตัวอย่างและหน้า AR (ไม่ล็อกอิน) ได้เฉพาะฉาก โมเดล และจุดที่ปัก
+const MEMBERS = 'members';
 function denyAction(socket, what) {
     socket.emit('action_denied', { action: what });
     console.warn(`[PERM] ปฏิเสธ "${what}" — ${socket.data.user?.email || 'unknown'} (${userRole(socket.data.user)})`);
@@ -227,20 +359,12 @@ function schedulePersistSceneState() {
     persistTimer = setTimeout(persistSceneState, 1500); // กันยิงถี่ตอน admin ลาก slider
 }
 
-async function persistSceneState() {
-    try {
-        const body = JSON.stringify({
-            savedAt: new Date().toISOString(),
-            currentModelUrl, currentModelName,
-            workflowDb, typeAssignments, markers, modelTransform, modelLocked
-        });
-        const res = await fetch(`${SUPABASE_URL}/storage/v1/object/models/${SCENE_STATE_FILE}`, {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json', 'x-upsert': 'true' },
-            body
-        });
-        if (!res.ok) console.warn('[PERSIST] บันทึก state ไม่สำเร็จ:', (await res.text()).slice(0, 200));
-    } catch (err) { console.warn('[PERSIST] บันทึก state ไม่สำเร็จ:', err.message); }
+function persistSceneState() {
+    return writeData(SCENE_STATE_FILE, {
+        savedAt: new Date().toISOString(),
+        currentModelUrl, currentModelName,
+        workflowDb, typeAssignments, markers, modelTransform, modelLocked
+    });
 }
 
 // ============================================================
@@ -342,23 +466,11 @@ function knowledgeAvailability(now = Date.now()) {
 }
 
 async function loadKnowledgeSettings() {
-    try {
-        const res = await fetch(`${SUPABASE_URL}/storage/v1/object/public/models/${KNOWLEDGE_SETTINGS_FILE}?t=${Date.now()}`);
-        if (!res.ok) return;
-        const s = await res.json();
-        // ไฟล์เก่ามีแค่ enabled/topic — sanitize จะเติมค่าที่เหลือจาก default ให้เอง
-        if (s && typeof s === 'object') knowledgeSettings = sanitizeKnowledgeSettings(s, DEFAULT_KNOWLEDGE_SETTINGS);
-    } catch (err) { console.warn('[KNOWLEDGE] โหลดการตั้งค่าไม่สำเร็จ:', err.message); }
+    const s = await readData(KNOWLEDGE_SETTINGS_FILE);
+    // ไฟล์เก่ามีแค่ enabled/topic — sanitize จะเติมค่าที่เหลือจาก default ให้เอง
+    if (s && typeof s === 'object') knowledgeSettings = sanitizeKnowledgeSettings(s, DEFAULT_KNOWLEDGE_SETTINGS);
 }
-async function persistKnowledgeSettings() {
-    try {
-        await fetch(`${SUPABASE_URL}/storage/v1/object/models/${KNOWLEDGE_SETTINGS_FILE}`, {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json', 'x-upsert': 'true' },
-            body: JSON.stringify(knowledgeSettings)
-        });
-    } catch (err) { console.warn('[KNOWLEDGE] บันทึกการตั้งค่าไม่สำเร็จ:', err.message); }
-}
+const persistKnowledgeSettings = () => writeData(KNOWLEDGE_SETTINGS_FILE, knowledgeSettings);
 loadKnowledgeSettings();
 
 // ส่ง availability ไปด้วยเสมอ ฝั่งหน้าเว็บจะได้ไม่ต้องคำนวณช่วงเวลาเองให้เพี้ยนกันคนละนาฬิกา
@@ -409,23 +521,10 @@ function sanitizeQuestions(list) {
 }
 
 async function loadKnowledgeQuestions() {
-    try {
-        const res = await fetch(`${SUPABASE_URL}/storage/v1/object/public/models/${KNOWLEDGE_QUESTIONS_FILE}?t=${Date.now()}`);
-        if (!res.ok) return;
-        const s = await res.json();
-        const clean = sanitizeQuestions(s);
-        if (clean) knowledgeQuestions = clean;
-    } catch (err) { console.warn('[KNOWLEDGE] โหลดคำถามไม่สำเร็จ:', err.message); }
+    const clean = sanitizeQuestions(await readData(KNOWLEDGE_QUESTIONS_FILE));
+    if (clean) knowledgeQuestions = clean;
 }
-async function persistKnowledgeQuestions() {
-    try {
-        await fetch(`${SUPABASE_URL}/storage/v1/object/models/${KNOWLEDGE_QUESTIONS_FILE}`, {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json', 'x-upsert': 'true' },
-            body: JSON.stringify(knowledgeQuestions)
-        });
-    } catch (err) { console.warn('[KNOWLEDGE] บันทึกคำถามไม่สำเร็จ:', err.message); }
-}
+const persistKnowledgeQuestions = () => writeData(KNOWLEDGE_QUESTIONS_FILE, knowledgeQuestions);
 loadKnowledgeQuestions();
 
 // คลังคำถามฉบับเต็ม (มีเฉลย) — เฉพาะแอดมินเท่านั้น
@@ -518,7 +617,7 @@ app.post('/api/knowledge-quiz/start', async (req, res) => {
     });
 
     const timeLimitMs = knowledgeSettings.timeLimitMin > 0 ? knowledgeSettings.timeLimitMin * 60000 : 0;
-    const paperId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    const paperId = crypto.randomUUID();
     quizPapers.set(paperId, {
         userId: user.id, items, startedAt: Date.now(),
         expiresAt: Date.now() + (timeLimitMs || 2 * 60 * 60 * 1000) + PAPER_GRACE_MS
@@ -630,25 +729,13 @@ function normalizePressureUnit(u) {
 let generalSettings = { ...DEFAULT_GENERAL_SETTINGS };
 
 async function loadGeneralSettings() {
-    try {
-        const res = await fetch(`${SUPABASE_URL}/storage/v1/object/public/models/${GENERAL_SETTINGS_FILE}?t=${Date.now()}`);
-        if (!res.ok) return;
-        const s = await res.json();
-        if (s && typeof s === 'object') {
-            generalSettings = { ...DEFAULT_GENERAL_SETTINGS, ...s };
-            generalSettings.pressureUnit = normalizePressureUnit(generalSettings.pressureUnit);
-        }
-    } catch (err) { console.warn('[SETTINGS] โหลด general settings ไม่สำเร็จ:', err.message); }
+    const s = await readData(GENERAL_SETTINGS_FILE);
+    if (s && typeof s === 'object') {
+        generalSettings = { ...DEFAULT_GENERAL_SETTINGS, ...s };
+        generalSettings.pressureUnit = normalizePressureUnit(generalSettings.pressureUnit);
+    }
 }
-async function persistGeneralSettings() {
-    try {
-        await fetch(`${SUPABASE_URL}/storage/v1/object/models/${GENERAL_SETTINGS_FILE}`, {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json', 'x-upsert': 'true' },
-            body: JSON.stringify(generalSettings)
-        });
-    } catch (err) { console.warn('[SETTINGS] บันทึก general settings ไม่สำเร็จ:', err.message); }
-}
+const persistGeneralSettings = () => writeData(GENERAL_SETTINGS_FILE, generalSettings);
 loadGeneralSettings();
 
 app.get('/api/settings/general', (req, res) => res.json(generalSettings));
@@ -686,22 +773,10 @@ const DEFAULT_FEATURE_TOGGLES = {
 let featureToggles = { ...DEFAULT_FEATURE_TOGGLES };
 
 async function loadFeatureToggles() {
-    try {
-        const res = await fetch(`${SUPABASE_URL}/storage/v1/object/public/models/${FEATURE_TOGGLES_FILE}?t=${Date.now()}`);
-        if (!res.ok) return;
-        const s = await res.json();
-        if (s && typeof s === 'object') featureToggles = { ...DEFAULT_FEATURE_TOGGLES, ...s };
-    } catch (err) { console.warn('[SETTINGS] โหลด feature toggles ไม่สำเร็จ:', err.message); }
+    const s = await readData(FEATURE_TOGGLES_FILE);
+    if (s && typeof s === 'object') featureToggles = { ...DEFAULT_FEATURE_TOGGLES, ...s };
 }
-async function persistFeatureToggles() {
-    try {
-        await fetch(`${SUPABASE_URL}/storage/v1/object/models/${FEATURE_TOGGLES_FILE}`, {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json', 'x-upsert': 'true' },
-            body: JSON.stringify(featureToggles)
-        });
-    } catch (err) { console.warn('[SETTINGS] บันทึก feature toggles ไม่สำเร็จ:', err.message); }
-}
+const persistFeatureToggles = () => writeData(FEATURE_TOGGLES_FILE, featureToggles);
 loadFeatureToggles();
 
 
@@ -723,25 +798,10 @@ const WO_PRIORITY = ['low', 'medium', 'high', 'critical'];
 const WO_TYPE = ['inspection', 'repair', 'maintenance', 'emergency'];
 
 async function loadJsonFile(file, fallback) {
-    try {
-        const res = await fetch(`${SUPABASE_URL}/storage/v1/object/public/models/${file}?t=${Date.now()}`);
-        if (!res.ok) return fallback;
-        const s = await res.json();
-        return Array.isArray(s) ? s : fallback;
-    } catch (err) {
-        console.warn(`[WO] โหลด ${file} ไม่สำเร็จ:`, err.message);
-        return fallback;
-    }
+    const s = await readData(file);
+    return Array.isArray(s) ? s : fallback;
 }
-async function persistJsonFile(file, data) {
-    try {
-        await fetch(`${SUPABASE_URL}/storage/v1/object/models/${file}`, {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json', 'x-upsert': 'true' },
-            body: JSON.stringify(data)
-        });
-    } catch (err) { console.warn(`[WO] บันทึก ${file} ไม่สำเร็จ:`, err.message); }
-}
+const persistJsonFile = (file, data) => writeData(file, data);
 
 // เข้าถึงได้เฉพาะพนักงาน (admin/engineer) — ผู้เยี่ยมชมไม่เกี่ยวกับใบสั่งงานเลย
 async function requireStaff(req, res, next) {
@@ -753,6 +813,51 @@ async function requireStaff(req, res, next) {
     req.staffRole = role;
     next();
 }
+
+// ============================================================
+// ไฟล์โมเดลและร่างตัวละคร — server ตรวจสิทธิ์ก่อน แล้วออก "ใบอนุญาตอัปโหลด" ให้ทีละไฟล์
+// ไฟล์ยังวิ่งตรงจากเบราว์เซอร์ไปที่เก็บ ไม่ผ่าน Node แต่ไม่มีใครเขียนหรือลบเองได้อีก
+// ============================================================
+async function signedUpload(res, filePath) {
+    if (!supabaseAdmin) return res.status(503).json({ error: 'เซิร์ฟเวอร์ยังไม่ได้ตั้งค่า SUPABASE_SERVICE_ROLE_KEY จึงอัปโหลดไฟล์ไม่ได้' });
+    const { data, error } = await supabaseAdmin.storage.from(MODEL_BUCKET).createSignedUploadUrl(filePath);
+    if (error) return res.status(500).json({ error: error.message });
+    res.json({ uploadUrl: data.signedUrl, publicUrl: PUBLIC_MODELS_URL + filePath });
+}
+
+app.post('/api/storage/model', requireAdmin, async (req, res) => {
+    const raw = String((req.body && req.body.fileName) || '');
+    if (!/\.(glb|gltf|fbx)$/i.test(raw)) return res.status(400).json({ error: 'รองรับเฉพาะไฟล์ .glb .gltf .fbx' });
+    const ext = raw.slice(raw.lastIndexOf('.')).toLowerCase();
+    const base = raw.slice(0, -ext.length).replace(/[^A-Za-z0-9._()-]+/g, '_').slice(0, 100) || 'model';
+    await signedUpload(res, `model_${Date.now()}_${base}${ext}`);
+});
+app.get('/api/storage/models', requireStaff, async (req, res) => {
+    if (!supabaseAdmin) return res.json({ files: [] });
+    const { data, error } = await supabaseAdmin.storage.from(MODEL_BUCKET).list('', { limit: 200, sortBy: { column: 'created_at', order: 'desc' } });
+    if (error) return res.status(500).json({ error: error.message });
+    res.json({ files: data.filter(f => /\.(gltf|glb|fbx)$/i.test(f.name)).map(f => ({ name: f.name, size: (f.metadata && f.metadata.size) || 0 })) });
+});
+app.delete('/api/storage/models/:name', requireAdmin, async (req, res) => {
+    const name = req.params.name;
+    if (!/^[^/\\]+\.(gltf|glb|fbx)$/i.test(name)) return res.status(400).json({ error: 'ชื่อไฟล์ไม่ถูกต้อง' });
+    const { error } = await supabaseAdmin.storage.from(MODEL_BUCKET).remove([name]);
+    if (error) return res.status(500).json({ error: error.message });
+    console.log(`[MODEL] ลบไฟล์ ${name} โดย ${req.adminUser.email}`);
+    res.json({ ok: true });
+});
+
+const avatarUploads = new Map();     // userId -> เวลาที่ขออัปโหลดในชั่วโมงล่าสุด
+app.post('/api/storage/avatar', async (req, res) => {
+    const user = await userFromRequest(req);
+    if (!user) return res.status(401).json({ error: 'ต้องเข้าสู่ระบบก่อน' });
+    const id = String((req.body && req.body.id) || '');
+    if (!/^[a-z0-9-]{1,60}$/.test(id)) return res.status(400).json({ error: 'ชื่อไฟล์ร่างไม่ถูกต้อง' });
+    const recent = (avatarUploads.get(user.id) || []).filter(t => Date.now() - t < 3600 * 1000);
+    if (recent.length >= 20) return res.status(429).json({ error: 'อัปโหลดร่างบ่อยเกินไป รอสักครู่แล้วลองใหม่' });
+    avatarUploads.set(user.id, [...recent, Date.now()]);
+    await signedUpload(res, `avatars/${id}.glb`);
+});
 
 // ส่งการแจ้งเตือนให้ผู้ใช้คนหนึ่ง + ดันผ่าน socket ให้กระดิ่งเด้งทันทีถ้าเปิดหน้าอยู่
 function pushNotification({ userId, kind, title, body, link }) {
@@ -793,7 +898,7 @@ function pushBroadcast({ kind, title, body, link }) {
     notifications.unshift(n);
     if (notifications.length > MAX_NOTIFICATIONS) notifications.length = MAX_NOTIFICATIONS;
     persistJsonFile(NOTIFICATIONS_FILE, notifications);
-    io.emit('notification', n);
+    io.to(MEMBERS).emit('notification', n);
     return n;
 }
 
@@ -828,7 +933,7 @@ function sanitizeAvatar(a) {
     if (!id || !url) return null;
     // ต้องเป็นไฟล์ในที่เก็บของเราเท่านั้น — กัน URL ภายนอกถูกยัดเข้าทะเบียน
     // แล้วกลายเป็นให้ทุกคนโหลดไฟล์จากที่ที่เราควบคุมไม่ได้
-    if (!url.startsWith(`${SUPABASE_URL}/storage/v1/object/public/`)) return null;
+    if (!url.startsWith(PUBLIC_MODELS_URL + 'avatars/') || url.includes('..')) return null;
     return {
         id,
         name: String(a.name || id).trim().slice(0, 80),
@@ -914,6 +1019,10 @@ app.delete('/api/avatars/:id', async (req, res) => {
     }
     avatarCatalog.splice(i, 1);
     await persistJsonFile(AVATAR_CATALOG_FILE, avatarCatalog);
+    if (supabaseAdmin) {
+        const { error } = await supabaseAdmin.storage.from(MODEL_BUCKET).remove([target.url.slice(PUBLIC_MODELS_URL.length)]);
+        if (error) console.warn('[AVATAR] ลบไฟล์ร่างไม่สำเร็จ:', error.message);
+    }
     console.log(`[AVATAR] ลบร่าง "${target.name}" โดย ${user.email}`);
     res.json({ ok: true, removed: target });
 });
@@ -935,7 +1044,7 @@ app.post('/api/emergency/announce', requireStaff, (req, res) => {
         body: String(b.body || '').trim().slice(0, 400),
         link: 'Emergency.html'
     });
-    io.emit('emergency_announced', { title, body: b.body || '', level, by: req.staffUser.email, at: Date.now() });
+    io.to(MEMBERS).emit('emergency_announced', { title, body: b.body || '', level, by: req.staffUser.email, at: Date.now() });
     console.log(`[EMERGENCY] ประกาศ "${title}" (${level}) โดย ${req.staffUser.email}`);
     res.json({ ok: true, notification: n });
 });
@@ -962,7 +1071,7 @@ function assemblyMarker() {
 // เริ่มการเรียกรวมพล — ใช้ร่วมกันทั้งทาง socket (ปุ่มในโลก 3D) และทาง API (จากบทเรียน)
 function startEmergencyCall(m, by) {
     emergencyCall = { markerId: m.id, name: m.name, x: m.x, y: m.y, z: m.z, by: by || 'ระบบ', at: Date.now() };
-    io.emit('emergency_called', emergencyCall);
+    io.to(MEMBERS).emit('emergency_called', emergencyCall);
     pushBroadcast({
         kind: 'emergency',
         title: '🚨 เรียกรวมพลฉุกเฉิน',
@@ -1022,7 +1131,7 @@ app.post('/api/emergency/report', async (req, res) => {
               (c.summoned ? ` · เรียกรวมพลไปที่ "${c.assemblyName}" แล้ว` : ''),
         link: 'Emergency.html'
     });
-    io.emit('emergency_alert', c);
+    io.to(MEMBERS).emit('emergency_alert', c);
     console.log(`[EMERGENCY] ${who} ส่งเรื่อง "${scenario}"${c.summoned ? ' + เรียกรวมพล' : ''}`);
     res.json({ ok: true, case: c, summonNote: c.summonNote, notification: n });
 });
@@ -1038,8 +1147,8 @@ app.post('/api/emergency/cases/:id/resolve', requireStaff, (req, res) => {
     c.status = 'resolved';
     c.resolvedBy = req.staffUser.user_metadata?.display_name || req.staffUser.email;
     c.resolvedAt = Date.now();
-    if (c.summoned && emergencyCall) { emergencyCall = null; io.emit('emergency_cancelled'); }
-    io.emit('emergency_case_resolved', c);
+    if (c.summoned && emergencyCall) { emergencyCall = null; io.to(MEMBERS).emit('emergency_cancelled'); }
+    io.to(MEMBERS).emit('emergency_case_resolved', c);
     res.json({ ok: true, case: c });
 });
 
@@ -1259,22 +1368,10 @@ const DEFAULT_SITE_CONTENT = { home: {}, process: {}, aboutUs: {} };
 let siteContent = { ...DEFAULT_SITE_CONTENT };
 
 async function loadSiteContent() {
-    try {
-        const res = await fetch(`${SUPABASE_URL}/storage/v1/object/public/models/${SITE_CONTENT_FILE}?t=${Date.now()}`);
-        if (!res.ok) return;
-        const s = await res.json();
-        if (s && typeof s === 'object') siteContent = { ...DEFAULT_SITE_CONTENT, ...s };
-    } catch (err) { console.warn('[SETTINGS] โหลด site content ไม่สำเร็จ:', err.message); }
+    const s = await readData(SITE_CONTENT_FILE);
+    if (s && typeof s === 'object') siteContent = { ...DEFAULT_SITE_CONTENT, ...s };
 }
-async function persistSiteContent() {
-    try {
-        await fetch(`${SUPABASE_URL}/storage/v1/object/models/${SITE_CONTENT_FILE}`, {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json', 'x-upsert': 'true' },
-            body: JSON.stringify(siteContent)
-        });
-    } catch (err) { console.warn('[SETTINGS] บันทึก site content ไม่สำเร็จ:', err.message); }
-}
+const persistSiteContent = () => writeData(SITE_CONTENT_FILE, siteContent);
 loadSiteContent();
 
 app.get('/api/settings/site-content', (req, res) => res.json(siteContent));
@@ -1290,19 +1387,16 @@ app.post('/api/settings/site-content', requireAdmin, async (req, res) => {
 });
 
 async function loadSceneState() {
-    try {
-        const res = await fetch(`${SUPABASE_URL}/storage/v1/object/public/models/${SCENE_STATE_FILE}?t=${Date.now()}`);
-        if (!res.ok) { console.log('[PERSIST] ยังไม่มี state เก่า — เริ่มห้องว่าง'); return; }
-        const s = await res.json();
-        currentModelUrl = s.currentModelUrl || null;
-        currentModelName = s.currentModelName || null;
-        Object.assign(workflowDb, s.workflowDb || {});
-        Object.assign(typeAssignments, s.typeAssignments || {});
-        Object.assign(markers, s.markers || {});
-        if (s.modelTransform) modelTransform = s.modelTransform;
-        modelLocked = s.modelLocked !== undefined ? !!s.modelLocked : true;
-        console.log(`[PERSIST] กู้คืน state สำเร็จ (model: ${currentModelName || '—'}, ข้อมูลชิ้นส่วน ${Object.keys(workflowDb).length} รายการ)`);
-    } catch (err) { console.warn('[PERSIST] โหลด state ไม่สำเร็จ:', err.message); }
+    const s = await readData(SCENE_STATE_FILE);
+    if (!s || typeof s !== 'object') { console.log('[PERSIST] ยังไม่มี state เก่า — เริ่มห้องว่าง'); return; }
+    currentModelUrl = s.currentModelUrl || null;
+    currentModelName = s.currentModelName || null;
+    Object.assign(workflowDb, s.workflowDb || {});
+    Object.assign(typeAssignments, s.typeAssignments || {});
+    Object.assign(markers, s.markers || {});
+    if (s.modelTransform) modelTransform = s.modelTransform;
+    modelLocked = s.modelLocked !== undefined ? !!s.modelLocked : true;
+    console.log(`[PERSIST] กู้คืน state สำเร็จ (model: ${currentModelName || '—'}, ข้อมูลชิ้นส่วน ${Object.keys(workflowDb).length} รายการ)`);
 }
 loadSceneState();
 
@@ -1699,7 +1793,18 @@ io.on('connection', socket => {
 
     // ห้องส่วนตัวรายบัญชี — ใช้ยิงการแจ้งเตือนถึงเจ้าตัวโดยตรง (io.to("user:<id>"))
     // ผู้ใช้คนเดียวเปิดหลายแท็บได้ ทุกแท็บอยู่ห้องเดียวกัน กระดิ่งจึงเด้งพร้อมกันหมด
-    if (user) socket.join("user:" + user.id);
+    if (user) socket.join(["user:" + user.id, MEMBERS]);
+
+    // กันยิงคำสั่งรัว: เกินแล้วทิ้งเงียบๆ (การเดินส่งราว 10–20 ครั้ง/วินาที สัญญาณเสียงมาเป็นชุดสั้นๆ)
+    let budget = 200, refilled = Date.now();
+    socket.use((packet, next) => {
+        const now = Date.now();
+        budget = Math.min(200, budget + (now - refilled) * 0.08);   // 80 ครั้ง/วินาที
+        refilled = now;
+        if (budget < 1) return;
+        budget -= packet[0] === 'chat_message' ? 20 : 1;
+        next();
+    });
 
     // แอดมินที่เปิดหน้า Settings ไว้ ขอรับอัปเดตสถานะออนไลน์แบบ real-time
     socket.on('subscribe_admin_presence', () => {
@@ -1720,7 +1825,8 @@ io.on('connection', socket => {
             others: [],
             isAdmin: isAdminUser(user),
             role: userRole(user),   // watcher ที่ไม่ได้ล็อกอินจะได้ 'user' อยู่แล้ว
-            ...publicState()
+            ...publicState(),
+            ...(user ? {} : { emergencyCall: null, adminCount: 0 })
         });
         socket.emit('plant_update', computePlantSnapshot());
     } else {
@@ -1765,15 +1871,18 @@ io.on('connection', socket => {
             ...publicState()
         });
         socket.emit('plant_update', computePlantSnapshot());
-        socket.broadcast.emit('player_joined', player);
-        if (userIsAdmin) io.emit('admin_presence', { adminCount: admins.size });
+        socket.to(MEMBERS).emit('player_joined', player);
+        if (userIsAdmin) io.to(MEMBERS).emit('admin_presence', { adminCount: admins.size });
     }
 
     // ---------- movement ----------
     socket.on('player_move', data => {
-        if (!players[socket.id]) return;
-        Object.assign(players[socket.id], { position: data.position, rotation: data.rotation });
-        socket.broadcast.emit('player_moved', { id: socket.id, position: data.position, rotation: data.rotation });
+        const p = data && data.position;
+        if (!players[socket.id] || !p || ![p.x, p.y, p.z].every(Number.isFinite)) return;
+        const position = { x: p.x, y: p.y, z: p.z };
+        const rotation = { y: Number(data.rotation && data.rotation.y) || 0 };
+        Object.assign(players[socket.id], { position, rotation });
+        socket.to(MEMBERS).emit('player_moved', { id: socket.id, position, rotation });
     });
 
     // ---------- model share / remove ----------
@@ -1785,6 +1894,12 @@ io.on('connection', socket => {
             socket.emit('model_share_rejected', { reason: 'โมเดลปัจจุบันถูกล็อกอยู่ — ให้ Admin ปลดล็อกก่อนจึงจะเปลี่ยนโมเดลได้' });
             return;
         }
+        // ต้องเป็นไฟล์ในที่เก็บของเราเท่านั้น ไม่งั้นทุกคนในห้องจะถูกสั่งให้โหลดไฟล์จากที่อื่น
+        if (!data || typeof data.url !== 'string' || !data.url.startsWith(PUBLIC_MODELS_URL)) {
+            socket.emit('model_share_rejected', { reason: 'โมเดลต้องอยู่ในที่เก็บของระบบ' });
+            return;
+        }
+        data = { url: data.url.slice(0, 500), fileName: String(data.fileName || 'model.glb').slice(0, 200) };
         currentModelUrl = data.url;
         currentModelName = data.fileName;
         // โมเดลใหม่ -> รีเซ็ต transform กลับค่าเริ่มต้น รอ admin จัดตำแหน่งใหม่ และล็อกไว้ก่อนเพื่อความปลอดภัย
@@ -1813,7 +1928,7 @@ io.on('connection', socket => {
         if (!canManageModel(user)) return denyAction(socket, 'ล็อก/ปลดล็อกโมเดล');
         if (!admins.has(socket.id)) return; // เฉพาะ admin เท่านั้นที่ล็อก/ปลดล็อกได้
         modelLocked = !modelLocked;
-        io.emit('lock_state', { locked: modelLocked, by: players[socket.id]?.name || 'Admin' });
+        io.to(MEMBERS).emit('lock_state', { locked: modelLocked, by: players[socket.id]?.name || 'Admin' });
         schedulePersistSceneState();
         console.log(`[LOCK] ${modelLocked ? 'locked' : 'unlocked'} by ${socket.id}`);
     });
@@ -1836,6 +1951,7 @@ io.on('connection', socket => {
     // ---------- workflow / safety data edit ----------
     socket.on('workflow_update', data => {
         if (!canEditData(user)) return denyAction(socket, 'แก้ไขข้อมูลชิ้นส่วน');
+        if (!data || !data.key || ['__proto__', 'constructor', 'prototype'].includes(data.key)) return;
         workflowDb[data.key] = {
             name: data.name,
             desc: data.desc,
@@ -1871,7 +1987,7 @@ io.on('connection', socket => {
         const clean = String(raw || '').replace(/[<>]/g, '').trim().slice(0, 20);
         if (!clean || clean === p.name) return;
         p.name = clean;
-        io.emit('player_renamed', { id: socket.id, name: clean });
+        io.to(MEMBERS).emit('player_renamed', { id: socket.id, name: clean });
         console.log(`[NICKNAME] ${socket.id} -> ${clean}`);
     });
 
@@ -1917,7 +2033,7 @@ io.on('connection', socket => {
         if (!data || !data.id || !markers[data.id]) return;
         const p = players[socket.id];
         if (!p) return; // watcher ไม่มีตัวละคร ไม่ต้องประกาศ
-        io.emit('marker_presence_changed', {
+        io.to(MEMBERS).emit('marker_presence_changed', {
             socketId: socket.id,
             name: p.name,
             color: p.color,
@@ -1934,7 +2050,7 @@ io.on('connection', socket => {
         // ลบจุดที่กำลังเรียกรวมพลอยู่ = การเรียกนั้นไม่มีที่หมายแล้ว ต้องยกเลิกตามไปด้วย
         if (emergencyCall && emergencyCall.markerId === data.id) {
             emergencyCall = null;
-            io.emit('emergency_cancelled');
+            io.to(MEMBERS).emit('emergency_cancelled');
         }
         schedulePersistSceneState();
         console.log(`[MARKER] removed ${data.id}`);
@@ -1948,7 +2064,7 @@ io.on('connection', socket => {
         if (!n) return;
         Object.keys(markers).forEach(id => delete markers[id]);
         io.emit('markers_cleared');
-        if (emergencyCall) { emergencyCall = null; io.emit('emergency_cancelled'); }
+        if (emergencyCall) { emergencyCall = null; io.to(MEMBERS).emit('emergency_cancelled'); }
         schedulePersistSceneState();
         console.log(`[MARKER] cleared all (${n})`);
     });
@@ -1967,28 +2083,29 @@ io.on('connection', socket => {
         if (!canEditData(user)) return denyAction(socket, 'ยกเลิกการเรียกฉุกเฉิน');
         if (!emergencyCall) return;
         emergencyCall = null;
-        io.emit('emergency_cancelled');
+        io.to(MEMBERS).emit('emergency_cancelled');
         console.log(`[EMERGENCY] ยกเลิกโดย ${user?.email || 'unknown'}`);
     });
 
     // ---------- เส้นวัดระยะ — แชร์ให้ทุกคนเห็นเหมือนกัน (ชั่วคราว ไม่ persist) ----------
     socket.on('measure_add', data => {
-        if (!data || !data.a || !data.b) return;
+        if (!user || !data || !data.a || !data.b) return;
         const num = v => Number(v) || 0;
-        socket.broadcast.emit('measure_added', {
+        socket.to(MEMBERS).emit('measure_added', {
             id: socket.id,
             a: { x: num(data.a.x), y: num(data.a.y), z: num(data.a.z) },
             b: { x: num(data.b.x), y: num(data.b.y), z: num(data.b.z) }
         });
     });
     socket.on('measure_clear', () => {
-        socket.broadcast.emit('measure_cleared', { id: socket.id });
+        if (!user) return;
+        socket.to(MEMBERS).emit('measure_cleared', { id: socket.id });
     });
 
     // ---------- chat (ชื่อผู้เล่นล็อกตามบัญชี — ไม่มี set_name อีกต่อไป) ----------
     socket.on('chat_message', text => {
         if (!players[socket.id]) return;
-        io.emit('chat_message', { id: socket.id, name: players[socket.id].name, color: players[socket.id].color, text: String(text).slice(0, 200).replace(/</g, '&lt;') });
+        io.to(MEMBERS).emit('chat_message', { id: socket.id, name: players[socket.id].name, color: players[socket.id].color, text: String(text).slice(0, 200).replace(/</g, '&lt;') });
     });
 
     // ---------- VOICE CHAT (WebRTC mesh) ----------
@@ -2003,7 +2120,7 @@ io.on('connection', socket => {
     socket.on('voice_state', state => {
         if (!players[socket.id]) return;
         players[socket.id].micOn = !!(state && state.micOn);
-        socket.broadcast.emit('voice_state', { id: socket.id, micOn: players[socket.id].micOn });
+        socket.to(MEMBERS).emit('voice_state', { id: socket.id, micOn: players[socket.id].micOn });
     });
 
     socket.on('disconnect', () => {
@@ -2013,9 +2130,9 @@ io.on('connection', socket => {
         admins.delete(socket.id);
         adminPresenceSockets.delete(socket.id);
         if (user) touchPresence(user.id, -1);
-        if (wasPlayer) io.emit('player_left', { id: socket.id });
-        if (wasAdmin) io.emit('admin_presence', { adminCount: admins.size });
-        io.emit('measure_cleared', { id: socket.id }); // เก็บกวาดเส้นวัดของคนที่ออกไป
+        if (wasPlayer) io.to(MEMBERS).emit('player_left', { id: socket.id });
+        if (wasAdmin) io.to(MEMBERS).emit('admin_presence', { adminCount: admins.size });
+        if (user) io.to(MEMBERS).emit('measure_cleared', { id: socket.id }); // เก็บกวาดเส้นวัดของคนที่ออกไป
         console.log(`[-${wasPlayer ? 'player' : 'watcher'}] ${socket.id}`);
     });
 });

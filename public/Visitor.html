@@ -199,6 +199,11 @@ body[data-mode="home"] .page{border:0;border-radius:0;}
   background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-size:13.5px;
   transition:opacity .2s ease,transform .2s ease;pointer-events:none;max-width:90vw;
 }
+.guest-bar{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:13px;color:var(--ink-3);white-space:nowrap;}
+.guest-bar[hidden]{display:none;}
+.guest-bar a{display:flex;align-items:center;height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--line);color:var(--ink);font-weight:600;text-decoration:none;}
+.guest-bar a.go{background:var(--action);border-color:var(--action);color:#fff;}
+body.guest .top-right,body.guest #journey,body.guest .box[aria-labelledby="hEvents"]{display:none;}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 </style>
 <link rel="stylesheet" href="shell-dark.css">
@@ -221,6 +226,11 @@ body[data-mode="home"] .page{border:0;border-radius:0;}
       <button type="button" class="tab" data-route="knowledge">แบบทดสอบ</button>
       <button type="button" class="tab" data-route="avatar">ตัวละคร</button>
     </nav>
+    <div class="guest-bar" id="guestBar" hidden>
+      <span>โหมดตัวอย่าง</span>
+      <a href="Signup.html">สมัครสมาชิก</a>
+      <a href="Login.html" class="go">เข้าสู่ระบบ</a>
+    </div>
     <div class="top-right topbar-right">
       <button type="button" class="icon-btn" id="themeBtn" title="เปลี่ยนเป็นโหมดมืด" aria-label="เปลี่ยนเป็นโหมดมืด">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 010 18z" fill="currentColor"/></svg>
@@ -315,6 +325,7 @@ body[data-mode="home"] .page{border:0;border-radius:0;}
   <div class="toast" id="toast" role="status"></div>
 
 <script src="mobile-shell.js"></script>
+<script src="guest.js"></script>
 <script src="visitor.js"></script>
 <script src="tour-host.js"></script>
 <script src="notifications.js"></script>

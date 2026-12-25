@@ -10,7 +10,8 @@
   // หน้าที่ฝังออกแบบไว้สำหรับจอกว้าง — จอเล็กให้เรียงคอลัมน์เดียว ตารางเลื่อนในกรอบตัวเอง
   const pageCss = '@media (max-width:760px){'
     + 'html,body{overflow-x:hidden}'
-    + '.page-content{padding:12px 12px 20px !important}'
+    // ย่อทั้งหน้า 12% เฟรม 3D ข้างในคงขนาดเดิม ช่องกรอกคิดเผื่อให้ยังได้ 16px จริง (เล็กกว่านี้ iPhone ซูมเอง)
+    + '.page-content{zoom:.88;padding:12px 12px 20px !important}.page-content iframe{zoom:1.1364}'
     + '.g2,.g3,.g8-4,.g7-5,.g12-3,.g12-8-4,.g12-4-8{grid-template-columns:minmax(0,1fr) !important}'
     + '.g4{grid-template-columns:repeat(2,minmax(0,1fr)) !important}'
     + '.grid>*,.card{min-width:0}'
@@ -20,7 +21,7 @@
     + '.tabs .tab{flex:0 0 auto;white-space:nowrap;min-height:36px;display:flex;align-items:center}'
     + '.search-box{width:100% !important;min-height:40px}'
     + '.btn,.btn-sm{min-height:38px}'
-    + 'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea{font-size:16px !important}'
+    + 'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea{font-size:16px !important}.page-content :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea){font-size:18.2px !important}'
     + '.step-flow{display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px}.step-flow .arrow{display:none}.step-flow .step{min-width:0}'
     // ภาพหัวหน้าแรก: ข้อความเดิมลอยทับภาพ จอแคบแล้วล้น -> ให้ภาพอยู่บน ข้อความอยู่ล่าง
     + '.scene-box>svg{height:120px !important;display:block}'
@@ -29,7 +30,7 @@
     // Digital Twin: ฉากเกือบเต็มจอ เหลือขอบล่างให้นิ้วเลื่อนลงไปอ่านต่อได้
     + '#twinFrame,iframe[src*="mode=viewer"]{height:calc(100vh - 68px) !important;min-height:260px !important}'
     + '}'
-    + '@media (max-height:500px) and (pointer:coarse){.page-content{padding:10px 12px 20px !important}#twinFrame,iframe[src*="mode=viewer"]{height:calc(100vh - 40px) !important;min-height:220px !important}}';
+    + '@media (min-width:761px) and (max-height:500px) and (pointer:coarse){.page-content{zoom:.88}.page-content iframe{zoom:1.1364}.page-content :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea){font-size:18.2px !important}}@media (max-height:500px) and (pointer:coarse){.page-content{padding:10px 12px 20px !important}#twinFrame,iframe[src*="mode=viewer"]{height:calc(100vh - 40px) !important;min-height:220px !important}}';
 
   window.AecPhone = { pageCss, isPhone: () => !!(window.matchMedia && window.matchMedia(QUERY).matches) };
 

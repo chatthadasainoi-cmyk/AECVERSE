@@ -12,9 +12,6 @@
 window.AecAvatarImport = (function () {
 
   const MAX_MB = 12;                 // ร่างที่มากับระบบอยู่ที่ 2.5–3.2 MB
-  const SUPABASE_URL = 'https://hzlokmixfkfrmkuucfhg.supabase.co';
-  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh6bG9rbWl4Zmtmcm1rdXVjZmhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI1NzA5NTUsImV4cCI6MjA5ODE0Njk1NX0.DSj0c7XN979948Iq5rGmWqI9ddcbg56OmfKFin--Luo';
-  const BUCKET = 'models';
 
   // id และชื่อไฟล์ต้องเป็น ASCII ล้วน — ที่เก็บไฟล์ปฏิเสธ key ที่มีอักษรไทยหรือจุด
   // (เคยปล่อยอักษรไทยผ่าน แล้วอัปโหลดล้มด้วย InvalidKey: avatars/ร่างของฉัน-4-ก.ย._...glb)
@@ -71,23 +68,23 @@ window.AecAvatarImport = (function () {
     });
   }
 
+  // server ออก URL อัปโหลดใช้ครั้งเดียวให้คนที่ล็อกอิน แล้วไฟล์วิ่งตรงไปที่เก็บ
   async function uploadToStorage(file, id) {
-    // id ผ่าน safeId มาแล้วจึงเป็น ASCII ล้วน ใช้เป็น key ได้ตรงๆ
-    const name = `avatars/${id}.glb`;
-    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${name}`, {
-      method: 'POST',
-      // ใช้ application/octet-stream เหมือนการอัปโมเดลโรงงานที่ใช้ได้มานาน
-      // ถ้าที่เก็บจำกัดชนิดไฟล์ไว้ model/gltf-binary อาจไม่อยู่ในรายการที่อนุญาต
-      headers: { Authorization: 'Bearer ' + SUPABASE_ANON_KEY, 'Content-Type': 'application/octet-stream', 'x-upsert': 'true' },
-      body: file
+    const h = await authHeaders();
+    if (!h) throw new Error('ต้องเข้าสู่ระบบก่อน');
+    const ask = await fetch('/api/storage/avatar', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...h }, body: JSON.stringify({ id })
     });
+    const slot = await ask.json().catch(() => ({}));
+    if (!ask.ok) throw new Error(slot.error || 'ขออัปโหลดไม่สำเร็จ');
+    const res = await fetch(slot.uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
     if (!res.ok) {
       const raw = await res.text();
       let msg = raw;
       try { const j = JSON.parse(raw); msg = j.message || j.error || raw; } catch (e) { /* ไม่ใช่ JSON ก็ใช้ข้อความดิบ */ }
       throw new Error('อัปโหลดไฟล์ไม่สำเร็จ: ' + String(msg).slice(0, 160));
     }
-    return `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${name}`;
+    return slot.publicUrl;
   }
 
   // ตรวจ -> อัป -> ลงทะเบียน. onStep(ข้อความ, โทน) ใช้รายงานความคืบหน้าให้หน้าเว็บ
@@ -199,26 +196,13 @@ window.AecAvatarImport = (function () {
     } catch (err) { return { builtin: [], imported: [], personal: [] }; }
   }
 
-  // ลบไฟล์ .glb ออกจากที่เก็บด้วย ไม่งั้นทะเบียนหายแต่ไฟล์ค้างสะสมไปเรื่อยๆ
-  // ทำหลังจากถอดออกจากทะเบียนสำเร็จแล้วเท่านั้น และถ้าลบไฟล์ไม่ผ่านก็ไม่ถือว่าลบล้มเหลว
-  // (ทะเบียนคือสิ่งที่ผู้ใช้เห็น ไฟล์กำพร้าที่เหลือเป็นเรื่องของการเก็บกวาด ไม่ใช่ของผู้ใช้)
-  async function removeStorageFile(url) {
-    const prefix = `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/`;
-    if (typeof url !== 'string' || !url.startsWith(prefix)) return;
-    try {
-      await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/` + url.slice(prefix.length), {
-        method: 'DELETE', headers: { Authorization: 'Bearer ' + SUPABASE_ANON_KEY }
-      });
-    } catch (err) { console.warn('[AVATAR] ลบไฟล์ในที่เก็บไม่สำเร็จ:', err); }
-  }
-
+  // ตัวไฟล์ .glb server ลบให้หลังถอดออกจากทะเบียนแล้ว
   async function remove(id) {
     const h = await authHeaders();
     if (!h) throw new Error('ต้องเข้าสู่ระบบก่อน');
     const res = await fetch('/api/avatars/' + encodeURIComponent(id), { method: 'DELETE', headers: h });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error || 'ลบไม่สำเร็จ');
-    if (body.removed) await removeStorageFile(body.removed.url);
     return body;
   }
 

@@ -101,7 +101,7 @@
 #aec-quiz .aq-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
 #aec-quiz .aq-actions .aq-btn{flex:1;min-width:160px}
 #aec-quiz .aq-link{color:#1E5FB4;font-weight:600;background:none;border:0;padding:0;font:inherit;font-size:13px;cursor:pointer;text-decoration:underline}
-@media (max-width:600px){#aec-quiz{padding:0}#aec-quiz .aq-card{max-height:100vh;height:100%;border-radius:0}#aec-quiz .aq-body{padding:18px}#aec-quiz .aq-q{font-size:18px}}
+@media (max-width:600px){#aec-quiz{padding:0}#aec-quiz .aq-card{max-height:100vh;height:100%;border-radius:0}#aec-quiz .aq-body{padding:14px}#aec-quiz .aq-q{font-size:15.5px}}
 @media (prefers-reduced-motion:reduce){#aec-quiz,#aec-quiz .aq-card,#aec-quiz .aq-bar{transition:none}}
 `;
 

@@ -1,6 +1,16 @@
 const SUPABASE_URL = 'https://hzlokmixfkfrmkuucfhg.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh6bG9rbWl4Zmtmcm1rdXVjZmhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI1NzA5NTUsImV4cCI6MjA5ODE0Njk1NX0.DSj0c7XN979948Iq5rGmWqI9ddcbg56OmfKFin--Luo';
-const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// key ด้านบนเป็นแบบสาธารณะ (anon) มีไว้ให้หน้าเว็บคุยกับระบบล็อกอินเท่านั้น
+// อ่าน/เขียน/ลบไฟล์ในที่เก็บไม่ได้ งานพวกนั้นต้องผ่าน /api/* ซึ่งตรวจสิทธิ์ก่อนเสมอ
+//
+// ล็อกอินด้วย Google แบบ PKCE: ใน URL ขากลับมีแค่รหัสใช้ครั้งเดียว ไม่มี token ให้ใครเห็น
+// หรือค้างในประวัติเบราว์เซอร์ (แบบเดิม token ต่อท้าย URL มาเลย)
+const AEC_FLOW = location.pathname.endsWith('/RoleRedirect.html') ? 'pkce' : 'implicit';
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { flowType: AEC_FLOW } });
+window.aecOAuth = function (provider, redirectTo) {
+  const c = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { flowType: 'pkce', detectSessionInUrl: false, autoRefreshToken: false } });
+  return c.auth.signInWithOAuth({ provider, options: { redirectTo } });
+};
 
 // เก็บ "หน้า + query string ปัจจุบัน" ไว้ใน ?next= ก่อนเด้งไป Login — ใช้สำหรับ
 // deep-link เช่น QR code ที่สแกนแล้วมี ?focus=xxx ต่อท้าย จะได้กลับมาที่หน้าเดิม
