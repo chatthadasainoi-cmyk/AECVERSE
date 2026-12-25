@@ -248,6 +248,8 @@
       if (route === 'metaverse') { history.replaceState(null, '', location.pathname + location.search + '#metaverse'); return; }
       name = 'metaverse';
     }
+    // แว่น VR: โลก 3D เป็นหน้าเต็มของตัวเอง ไม่ซ้อนในกรอบ (replace = กดย้อนกลับแล้วไม่วนเข้าโลกซ้ำ)
+    if (name === 'metaverse' && window.AEC_HEADSET) { location.replace(worldUrl); return; }
     const r = ROUTES[name];
     route = name;
     document.querySelectorAll('#tabs .tab').forEach(t => {
@@ -519,8 +521,8 @@
     worldUrl = 'index.html' + (focus ? '?focus=' + encodeURIComponent(focus) : '');
     renderEvents();
     checkAdmin(session.access_token, !!focus || !!twinFocus);
-    // สแกน QR มาพร้อม ?focus= -> เข้าโลกเลย ไม่งั้นเริ่มที่หน้าข้อมูลโรงงาน
-    go(location.hash.slice(1) || (focus ? 'metaverse' : twinFocus ? 'twin' : 'home'));
+    // สแกน QR มาพร้อม ?focus= หรือใส่แว่น VR -> เข้าโลกเลย ไม่งั้นเริ่มที่หน้าข้อมูลโรงงาน
+    go(location.hash.slice(1) || (focus ? 'metaverse' : twinFocus ? 'twin' : window.AEC_HEADSET ? 'metaverse' : 'home'));
     setInterval(poll, 700);
     setInterval(pollAlarm, 700);
     if (typeof initPortalLiveFeed === 'function') initPortalLiveFeed(); // eslint-disable-line no-undef

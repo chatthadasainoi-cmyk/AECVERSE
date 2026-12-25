@@ -53,6 +53,19 @@ app.use('/api', (req, res, next) => {
 
 app.use(express.json());
 
+// ผลการเข้า VR จากแว่น (vr-mode.js) — จดลง log อย่างเดียว ไม่เก็บลงฐานข้อมูล ไม่มีข้อมูลบัญชี
+let vrReports = 0;
+setInterval(() => { vrReports = 0; }, 60 * 1000).unref?.();
+app.post('/api/vr-report', (req, res) => {
+    res.status(204).end();
+    if (++vrReports > 60) return;                    // กันคนยิงถล่มจน log อ่านไม่ได้
+    const clean = (v, n) => String(v ?? '').replace(/[^\x20-\x7E\u0E00-\u0E7F]+/g, ' ').slice(0, n);
+    const b = req.body || {};
+    console.log('[VR] ' + [clean(b.stage, 20), clean(b.error, 200), clean(b.note, 80),
+        'framed=' + !!b.framed, 'xr=' + !!b.xr, 'supported=' + clean(b.supported, 5), 'active=' + clean(b.active, 5),
+        clean(req.headers['user-agent'], 200)].filter(Boolean).join(' | '));
+});
+
 // หน้าเก่าที่เลิกใช้แล้ว — QR ที่พิมพ์ติดอุปกรณ์จริงกับบุ๊กมาร์กเดิมต้องยังเปิดได้
 const RETIRED_PAGES = { '/PublicVirtualTour.html': 'Visitor.html', '/Dashboard.html': 'Console.html', '/Login-classic.html': 'Login.html' };
 app.get(Object.keys(RETIRED_PAGES), (req, res) => {

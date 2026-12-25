@@ -1752,9 +1752,6 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointerNDC, camera);
     const hits = raycaster.intersectObject(factoryModel, true);
-    // ในแว่น (แบบหน้าเว็บ) ไม่มีคีย์บอร์ด: กดที่พื้น = เดินไปตรงนั้น
-    const walkTo = window.AecHeadset && AecHeadset.floorPoint(raycaster.ray, hits[0]);
-    if (walkTo) { walkToPoint(walkTo.x, walkTo.z); return; }
     if (hits.length > 0) selectPart(hits[0].object, '👆 ชี้เลือกอุปกรณ์');
     else deselectPart(); // ชี้พื้นที่ว่าง -> ปิดป้าย
 });
@@ -4984,7 +4981,9 @@ function leaveLobby() {
 }
 
 async function startWorld(opts) {
-    // เปิดจากแว่น VR: ปุ่มเดียวกันนี้พาเข้า VR เลย (เข้าไม่ได้ vr-mode.js จะเรียกกลับมาแบบ flat)
+    // เปิดด้วยเบราว์เซอร์ในแว่น: มีแต่แบบ VR เท่านั้น ไม่มีทางหลุดไปเดินบนจอแบน
+    if (window.AEC_HEADSET) { if (!$('lobby-start')?.disabled && window.AecVR) window.AecVR.enter(); return; }
+    // คอมที่ต่อแว่นอยู่: ปุ่มเดียวกันนี้พาเข้า VR (เลือกดูบนจอได้จากลิงก์ใต้ปุ่ม)
     if (!(opts && opts.flat) && window.AecVR && window.AecVR.takesStart()) { window.AecVR.enter(); return; }
     const btn = $('lobby-start');
     if (btn) btn.disabled = true;

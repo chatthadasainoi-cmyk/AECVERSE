@@ -5,6 +5,7 @@
   // true = สว่าง, false = มืด, null = ไม่ได้ฝังอยู่ในหน้าหลัก (ใช้หน้าตาเดิม)
   function isLight() {
     try {
+      if (window.top === window && window.AEC_HEADSET) return localStorage.getItem('aec_console_theme') !== 'dark';   // ในแว่นโลกเป็นหน้าเต็ม
       if (window.top === window) return null;
       const host = window.top.location.pathname.split('/').pop();
       if (host !== 'Visitor.html' && host !== 'Console.html') return null;
