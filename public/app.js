@@ -4990,16 +4990,16 @@ async function startWorld(opts) {
         // 1) เปลี่ยนชื่อในโลกทันทีผ่าน socket — ไม่ต้องรอ Supabase และไม่ต้องต่อใหม่
         if (mpSocket && mpSocket.connected) mpSocket.emit('set_nickname', nick);
         // 2) เก็บลงบัญชีไว้ให้ครั้งหน้าเข้ามาก็ยังเป็นชื่อนี้ (ล้มเหลวก็ไม่เป็นไร ชื่อในโลกเปลี่ยนไปแล้ว)
-        try {
-            if (typeof supabaseClient !== 'undefined') {
-                await supabaseClient.auth.updateUser({ data: { display_name: nick } });
-            }
-        } catch (err) {
-            console.warn('[LOBBY] จำชื่อเล่นไว้ในบัญชีไม่สำเร็จ:', err);
+        //    ไม่รอผล: รอแล้วกดปุ่มจะเงียบไปครู่หนึ่งก่อนเข้าโลก
+        if (typeof supabaseClient !== 'undefined') {
+            supabaseClient.auth.updateUser({ data: { display_name: nick } })
+                .catch(err => console.warn('[LOBBY] จำชื่อเล่นไว้ในบัญชีไม่สำเร็จ:', err));
         }
     }
 
+    if (window.AecEnterFx) safeCall(() => AecEnterFx.burst(), 'enterFx.burst');
     leaveLobby();
+    if (window.AecEnterFx) safeCall(() => AecEnterFx.assemble(), 'enterFx.assemble');
 
     // เข้าเต็มจอ — ต้องขอในจังหวะที่ยังนับเป็นการกดของผู้ใช้อยู่ (เรียกจากตัวจัดการคลิกนี้)
     // ถ้าถูกปฏิเสธ (นโยบายเบราว์เซอร์/iframe ไม่อนุญาต) ก็ยังเดินชมได้ตามปกติ แค่ไม่เต็มจอ

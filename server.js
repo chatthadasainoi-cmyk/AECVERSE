@@ -739,6 +739,12 @@ const persistGeneralSettings = () => writeData(GENERAL_SETTINGS_FILE, generalSet
 loadGeneralSettings();
 
 app.get('/api/settings/general', (req, res) => res.json(generalSettings));
+
+// Client ID ของ Google เป็นค่าสาธารณะ (ไม่ใช่ secret) ว่าง = หน้า Login ใช้ปุ่มแบบเดิม (ดู google-signin.js)
+const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
+app.get('/api/auth/google', (req, res) => res.json({
+    clientId: /^[\w-]+\.apps\.googleusercontent\.com$/.test(GOOGLE_CLIENT_ID) ? GOOGLE_CLIENT_ID : null
+}));
 app.post('/api/settings/general', requireAdmin, async (req, res) => {
     const b = req.body || {};
     generalSettings = {

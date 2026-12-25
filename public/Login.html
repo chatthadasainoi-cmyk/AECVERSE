@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="ui-polish.css">
   <link rel="stylesheet" href="auth.css">
   <script src="shell-theme.js"></script>
+  <script src="google-signin.js"></script>
 </head>
 
 <body>
@@ -306,6 +307,7 @@
   });
 
   setLang(LANG);
+  AecGoogle.mount({ button: document.querySelector('.oauth-btn'), next: () => 'RoleRedirect.html' + nextParamSuffix(), onError: e => showError(e && e.message) });
   </script>
 </body>
 </html>

@@ -27,21 +27,25 @@
   var HOLD_MS = reduceMotion ? 500 : 950;   // โชว์โลโก้กลางจอนานเท่าไรก่อนบิน
   var FLY_MS = reduceMotion ? 0 : 700;      // เวลาบินไปเกาะ sidebar
 
+  // สีตามโลโก้และโหมดสว่าง/มืดที่ผู้ใช้เลือก (shell-theme.js)
+  var dark = false;
+  try { dark = localStorage.getItem('aec_console_theme') === 'dark'; } catch (e) {}
+
   function start() {
     var style = document.createElement('style');
     style.textContent = [
       '#aec-intro{position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483646;',
         'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;',
-        'background:radial-gradient(1200px 800px at 15% 10%,#0d1c2c 0%,#050b14 55%),#050b14;',
+        'background:' + (dark ? '#080B11' : '#F7F5F5') + ';',
         'transition:opacity .5s ease;}',
       '#aec-intro.aec-intro-out{opacity:0;}',
       '#aec-intro-logo{width:118px;height:118px;object-fit:contain;transform-origin:center center;',
         'opacity:0;animation:aecIntroLogoIn .7s cubic-bezier(.2,.8,.25,1) forwards;}',
       '#aec-intro-word{text-align:center;opacity:0;animation:aecIntroWordIn .6s ease .25s forwards;',
         'font-family:"Sora",system-ui,sans-serif;}',
-      '#aec-intro-word b{display:block;font-size:34px;font-weight:800;letter-spacing:2px;color:#eef2f7;line-height:1;}',
-      '#aec-intro-word b .v{background:linear-gradient(90deg,#4ade80,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent;}',
-      '#aec-intro-word span{display:block;margin-top:9px;font-size:10.5px;letter-spacing:3.5px;color:#657182;font-weight:700;}',
+      '#aec-intro-word b{display:block;font-size:34px;font-weight:800;letter-spacing:2px;color:' + (dark ? '#EEF2F7' : '#1B1F24') + ';line-height:1;}',
+      '#aec-intro-word b .v{color:' + (dark ? '#F0473D' : '#C4140C') + ';}',
+      '#aec-intro-word span{display:block;margin-top:9px;font-size:10.5px;letter-spacing:3.5px;color:' + (dark ? '#8A96A6' : '#6B7280') + ';font-weight:700;}',
       '@keyframes aecIntroLogoIn{from{opacity:0;transform:scale(.72);}to{opacity:1;transform:scale(1);}}',
       '@keyframes aecIntroWordIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}',
       // การ "ขยับ" ปิดเมื่อผู้ใช้ขอลดการเคลื่อนไหว แต่การ fade ยังทำงานเสมอ
@@ -80,7 +84,7 @@
 
     setTimeout(function () {
       var logo = document.getElementById('aec-intro-logo');
-      var target = document.querySelector('.sb-logo img');
+      var target = document.querySelector('.sb-logo img, .top .brand img');
       // ไม่เจอโลโก้ปลายทาง (เช่น sidebar ยังไม่ถูกวาด) -> ข้ามการบิน fade เฉยๆ ก็ยังดูดี
       if (!logo || !target || reduceMotion) { finish(); return; }
 
