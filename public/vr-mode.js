@@ -7,7 +7,7 @@
      1. ทางเข้าโหมด VR              -> ตรวจเจอแว่นแล้วปุ่ม "เริ่มสำรวจ" พาเข้า VR เลย ไม่มีปุ่มแยก
      2. เรนเดอร์สองตา (stereoscopic) -> renderer.xr.enabled + setAnimationLoop
      3. คอนโทรลเลอร์                 -> ดันจอยข้างไหนก็เดิน จอยขวาโยกข้างหันตัว
-        ไก: ชี้พื้น = วาร์ป ชี้อุปกรณ์ = ดูข้อมูล (ปุ่มบีบวาร์ปได้เหมือนกัน)
+        ไก (นิ้วชี้) = ดูข้อมูลอย่างเดียว · ปุ่มบีบ (นิ้วกลาง) = วาร์ปอย่างเดียว
         มือเปล่า/แว่นใส่มือถือ -> จีบหรือแตะค้างเดินหน้า สั้นๆ เหมือนไก · จอยบลูทูธใช้ได้ด้วย
 
    ทำเป็นไฟล์แยกและไม่แตะโค้ดเดิมเลยนอกจากบรรทัดเดียวในลูปวาดภาพ
@@ -404,8 +404,8 @@ window.AecVR = (function () {
   function describeInputs() {
     const src = Array.from((session && session.inputSources) || []);
     const TAP = 'ชี้พื้น: วาร์ปไปตรงนั้น · ชี้อุปกรณ์: ดูข้อมูล';
-    if (src.some(hasStick)) return { key: 'pad' + src.length, desc: 'เจอคอนโทรลเลอร์แล้ว ' + src.length + ' ข้าง', steps: ['ดันจอยไปข้างหน้า: เดินไปทางที่หันหน้า', 'จอยขวาโยกซ้าย-ขวา: หันตัว', 'กดไกแล้วปล่อย ' + TAP, 'ปุ่ม A หรือ X: เปิดป้ายนี้อีกครั้ง'] };
-    if (outsidePad()) return { key: 'bt', desc: 'เจอจอยบลูทูธแล้ว', steps: ['ดันจอยไปข้างหน้า: เดินไปทางที่หันหน้า', 'ปุ่มแรก (A): มองพื้นเพื่อวาร์ป มองอุปกรณ์เพื่อดูข้อมูล'] };
+    if (src.some(hasStick)) return { key: 'pad' + src.length, desc: 'เจอคอนโทรลเลอร์แล้ว ' + src.length + ' ข้าง', steps: ['ดันจอยไปข้างหน้า: เดินไปทางที่หันหน้า', 'จอยขวาโยกซ้าย-ขวา: หันตัว', 'ปุ่มไก (นิ้วชี้): ชี้อุปกรณ์แล้วกด เพื่อดูข้อมูล', 'ปุ่มบีบ (นิ้วกลาง): ชี้พื้นแล้วกด เพื่อวาร์ปไปตรงนั้น', 'ปุ่ม A หรือ X: เปิดป้ายนี้อีกครั้ง'] };
+    if (outsidePad()) return { key: 'bt', desc: 'เจอจอยบลูทูธแล้ว', steps: ['ดันจอยไปข้างหน้า: เดินไปทางที่หันหน้า', 'ปุ่ม A: มองอุปกรณ์แล้วกด เพื่อดูข้อมูล', 'ปุ่ม B: มองพื้นแล้วกด เพื่อวาร์ปไปตรงนั้น'] };
     if (!src.length) return { key: 'none', desc: 'ยังไม่พบคอนโทรลเลอร์ กดปุ่มใดก็ได้บนคอนโทรลเลอร์ให้ตื่น หรือยกมือขึ้นให้แว่นเห็น', steps: [] };
     if (src.some(isHand)) return { key: 'hand', desc: 'กำลังใช้มือเปล่า', steps: ['จีบนิ้วค้างไว้: เดินไปทางที่หันหน้า', 'จีบนิ้วสั้นๆ ' + TAP] };
     return { key: 'gaze', desc: 'บังคับด้วยปุ่มเดียว', steps: ['กดค้าง: เดินไปทางที่หันหน้า', 'กดสั้นๆ มองพื้น: วาร์ป · มองอุปกรณ์: ดูข้อมูล'] };
@@ -459,30 +459,32 @@ window.AecVR = (function () {
       body.raycast = () => {};
       c.add(body);
       c.addEventListener('connected', e => { c.userData.gaze = !!(e.data && e.data.targetRayMode === 'gaze'); });
-      // ไก: ชี้พื้น = วาร์ป ชี้อุปกรณ์ = ดูข้อมูล ระหว่างกดค้างจะเห็นวงส้มที่พื้นถ้ากำลังจะวาร์ป
-      // ปุ่มบีบ (grip) = วาร์ปอย่างเดียว ไม่เปิดข้อมูล
+      // คอนโทรลเลอร์แยกปุ่มกัน: ไก = ดูข้อมูล ปุ่มบีบ (grip) = วาร์ป เห็นวงส้มที่พื้นระหว่างบีบค้าง
+      // มือเปล่า/แว่นปุ่มเดียวมีให้กดแค่อย่างเดียว ('tap') จึงยังดูจากสิ่งที่ชี้
       c.addEventListener('selectstart', e => {
-        c.userData.aiming = 'info';
         c.userData.gaze = !!(e.data && e.data.targetRayMode === 'gaze');
         c.userData.holdWalk = !hasStick(e.data);   // มือเปล่า/แว่นปุ่มเดียว ไม่มีอนาล็อก -> กดค้างเพื่อเดิน
+        c.userData.aiming = c.userData.holdWalk ? 'tap' : 'info';   // ทับการบีบที่ค้างอยู่ = ยกเลิกวาร์ป
         c.userData.pressedAt = performance.now();
       });
       c.addEventListener('selectend', () => {
         // แว่นใส่มือถือ: แตะค้าง = เดินหน้า ปล่อยแล้วจบ ไม่นับเป็นการจิ้มดูข้อมูล
-        const walked = isGazeWalking(c);
+        const walked = isGazeWalking(c), act = c.userData.aiming === 'tap' ? tap : inspect;
         // เก็บเป้าไว้ก่อน แล้วล้างสถานะให้เรียบร้อยทันที
         // ถ้าปล่อยให้ล้างทีหลังแล้วโค้ดตรงกลางพลาดขึ้นมา สถานะจะค้าง
         // และการจิ้มครั้งต่อไปจะไม่ทำงาน — กลายเป็น "จิ้มได้ครั้งเดียว"
         c.userData.aiming = null;
         if (walked) { clearAim(); return; }
         // เล็งใหม่ตอนปล่อย: ผลที่เล็งไว้อาจเก่าไปเสี้ยววินาที หรือกดเร็วจนยังไม่ทันได้เล็ง
-        guard('ไก', () => { setRay(c); tap(c); });
+        guard('ไก', () => { setRay(c); act(c); });
         clearAim();
       });
-      c.addEventListener('squeezestart', () => { c.userData.aiming = 'warp'; });
+      // มือที่กำคอนโทรลเลอร์มักเผลอบีบตอนกดไก -> ถ้ากดไกอยู่หรือกดไปแล้วระหว่างบีบ จะไม่วาร์ป
+      c.addEventListener('squeezestart', () => { if (!c.userData.aiming) c.userData.aiming = 'warp'; });
       c.addEventListener('squeezeend', () => {
+        if (c.userData.aiming !== 'warp') return;
         c.userData.aiming = null;
-        guard('ปุ่มบีบ', () => { setRay(c); const to = warpPoint(cast()); if (to) warp(to); });
+        guard('ปุ่มบีบ', () => { setRay(c); warpAlong(); });
         clearAim();
       });
       dolly.add(c);
@@ -495,7 +497,17 @@ window.AecVR = (function () {
     aimHit = null; aimMesh = null; nextCastAt = 0;
   }
 
-  // กดครั้งเดียวตามรังสีที่ตั้งไว้: พื้น = วาร์ป อุปกรณ์ = ดูข้อมูล ที่ว่าง = ปิดป้าย
+  // ดูข้อมูลอย่างเดียว: ชี้พื้นหรือที่ว่าง = ปิดป้าย ไม่มีทางวาร์ป
+  function inspect(c) {
+    const hit = cast();
+    if (isPart(hit)) showPartInfo(hit.mesh, c);
+    else hideWristPanel();
+  }
+  function warpAlong() {
+    const to = warpPoint(cast());
+    if (to) warp(to);
+  }
+  // ปุ่มเดียวทำสองอย่าง (มือเปล่า): พื้น = วาร์ป อุปกรณ์ = ดูข้อมูล ที่ว่าง = ปิดป้าย
   function tap(c) {
     const hit = cast(), to = floorTarget(hit);
     if (to) warp(to);
@@ -713,9 +725,9 @@ window.AecVR = (function () {
       mx = ax(0) || (on(15) ? 1 : 0) - (on(14) ? 1 : 0);
       my = ax(1) || (on(13) ? 1 : 0) - (on(12) ? 1 : 0);
       if (pad.axes.length >= 4 && Math.abs(ax(2)) > 0.6) turn = Math.sign(ax(2));
-      const press = on(0);
-      if (press && !padLatch) guard('จอยบลูทูธ', () => { headRay(); tap(controllers[0]); });
-      padLatch = press;
+      const press = on(0) ? 1 : on(1) ? 2 : 0;
+      if (press && !padLatch) guard('จอยบลูทูธ', () => { headRay(); if (press === 1) inspect(controllers[0]); else warpAlong(); });
+      padLatch = !!press;
     }
     if (menu && !menuLatch) { if (helpUntil) hideWristPanel(); else showHelp(); }
     menuLatch = menu;
@@ -763,6 +775,9 @@ window.AecVR = (function () {
     return p && Math.abs(p.y - dolly.position.y) < 1.5 ? p : null;
   }
 
+  // สิ่งที่ชี้เป็นอุปกรณ์ไหม: ไม่ใช่ผิวราบระดับเท้า (ฝาหรือฐานเครื่องเตี้ยๆ ที่สูงกว่าพื้นยังนับเป็นอุปกรณ์)
+  const isPart = hit => !!(hit && hit.mesh) && !(hit.up > 0.8 && Math.abs(hit.point.y - dolly.position.y) < 0.3);
+
   // จุดวาร์ป: พื้นผิวที่หงายขึ้น หรือพื้นระดับที่ยืนอยู่ — เล็งผนังวาร์ปไม่ได้
   function warpPoint(hit) {
     let floor = null;
@@ -785,7 +800,7 @@ window.AecVR = (function () {
       const l = k.getObjectByName('aim'), b = k.getObjectByName('body');
       l.visible = b.visible = !k.userData.gaze;
       if (k !== c) l.material.color.setHex(0x549CFC);
-      l.material.opacity = k === c ? 0.9 : 0.4;
+      if (k !== c) l.material.opacity = 0.4;
     });
     if (!c || isGazeWalking(c)) { clearAim(); return; }
     const t0 = performance.now();
@@ -794,9 +809,12 @@ window.AecVR = (function () {
     const hit = cast();
     nextCastAt = performance.now() + (performance.now() - t0) * 4;   // เครื่องช้ายิ่งเว้นนาน
     // ส้ม = ปล่อยแล้ววาร์ป ฟ้า = ปล่อยแล้วดูข้อมูล
-    aimHit = c.userData.aiming === 'info' ? floorTarget(hit) : warpPoint(hit);
-    aimMesh = !aimHit && hit ? hit.mesh : null;
-    c.getObjectByName('aim').material.color.setHex(aimHit ? 0xF59E0B : 0x549CFC);
+    const mode = c.userData.aiming;
+    aimHit = mode === 'info' ? null : mode === 'tap' ? floorTarget(hit) : warpPoint(hit);
+    aimMesh = !aimHit && mode !== 'warp' && isPart(hit) ? hit.mesh : null;
+    const line = c.getObjectByName('aim').material;
+    line.color.setHex(aimHit ? 0xF59E0B : 0x549CFC);
+    line.opacity = aimHit || aimMesh ? 0.95 : 0.4;   // เส้นเข้ม = ปล่อยแล้วมีผล
     marker.visible = !!aimHit;
     if (aimHit) marker.position.set(aimHit.x, aimHit.y + 0.02, aimHit.z);
   }
@@ -976,7 +994,7 @@ window.AecVR = (function () {
       report('entered', null);
       document.getElementById('vr-hint')?.classList.add('on');
       if (btn) { btn.classList.remove('busy'); btn.querySelector('span').textContent = 'ออกจากโหมด VR'; }
-      say('เข้าโหมด VR แล้ว — ดันจอยเพื่อเดิน · จอยขวาโยกข้างหันตัว · ไกชี้พื้นวาร์ป ชี้อุปกรณ์ดูข้อมูล');
+      say('เข้าโหมด VR แล้ว — ดันจอยเพื่อเดิน · จอยขวาโยกข้างหันตัว · ไกดูข้อมูลอุปกรณ์ · ปุ่มบีบวาร์ป');
     } catch (err) {
       if (btn) btn.classList.remove('busy');
       if (s) { try { await s.end(); } catch (e) { /* ปิดไปแล้ว */ } }   // ปิดค้างไว้จะกดเข้าใหม่ไม่ได้
