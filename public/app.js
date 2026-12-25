@@ -902,7 +902,7 @@ function initMobileJoystick() {
     }
     zone.innerHTML = '';
     if (!zone.offsetWidth) return;   // ยังซ่อนอยู่ วัดตำแหน่งไม่ได้ — จะถูกเรียกอีกครั้งตอนเข้าโลก
-    const manager = joystickManager = nipplejs.create({ zone, mode: 'static', position: { left: '50%', top: '50%' }, color: '#2F74D0', size: 110 });
+    const manager = joystickManager = nipplejs.create({ zone, mode: 'static', position: { left: '50%', top: '50%' }, color: '#2F74D0', size: Math.min(110, zone.offsetWidth - 12) });
     manager.on('start', () => { stickHeld = true; });
     manager.on('move', (evt, data) => {
         if (!data.vector) return;
@@ -1169,12 +1169,13 @@ window.confirmLoadLargeModel = function () {
 // อัตโนมัติทันที (ทั้งฝั่งคนอัปโหลดเองและทุกคนในห้อง) แต่รอให้กดยืนยันก่อน — นี่คือขั้นตอนที่
 // เคยทำให้เบราว์เซอร์ค้าง/แครชตอนแชร์โมเดลใหญ่แล้วระบบพยายามโหลดแสดงให้ทุกคนอัตโนมัติ
 async function loadModelFromUrl(url, fileName, transform) {
+    const source = modelSource(url, fileName);
     // ล้าง prompt/callback ค้างจากคำขอโหลดครั้งก่อนเสมอ กันกรณีโมเดล A ใหญ่เกินโชว์ prompt
     // ค้างไว้ แล้วมีคนแชร์โมเดล B (เล็กกว่า) มาแทนก่อนใครจะกดยืนยัน A — ไม่งั้น prompt ของ A
     // จะค้างอยู่บนจอทั้งที่ B โหลดเสร็จไปแล้วเบื้องหลัง
     $('canvas-large-model-prompt').style.display = 'none';
     pendingLargeModelLoad = null;
-    const sizeBytes = await checkUrlSize(url);
+    const sizeBytes = await checkUrlSize(source);
     // โหมดตัวอย่างบนหน้า Login: ผู้ใช้กด ▶ ขอดูเองแล้ว และกล่องยืนยันจะถูกฉากบังมองไม่เห็น -> โหลดเลย
     if (sizeBytes && sizeBytes > AUTO_COMPRESS_MAX_FILE_BYTES && !PREVIEW_MODE) {
         showLargeModelPrompt(fileName, sizeBytes, () => loadModelFromUrlConfirmed(url, fileName, transform));
@@ -1185,7 +1186,11 @@ async function loadModelFromUrl(url, fileName, transform) {
     loadModelFromUrlConfirmed(url, fileName, transform);
 }
 
+// ในแว่น VR โหลดฉบับเบาของโมเดลเดียวกันแทน (vr-scene.js) เครื่องอื่นได้ไฟล์เดิม
+function modelSource(url, fileName) { return window.AecVrScene ? window.AecVrScene.sourceFor(url, fileName) : url; }
+
 function loadModelFromUrlConfirmed(url, fileName, transform) {
+    const source = modelSource(url, fileName);
     currentSceneModelUrl = url;
     currentSceneModelName = fileName;
     disposeFactoryModel();
@@ -1196,7 +1201,7 @@ function loadModelFromUrlConfirmed(url, fileName, transform) {
     (async () => {
         let buf = null;
         const retry = () => loadModelFromUrlConfirmed(url, fileName, transform);
-        const cached = await getCachedModel(url);
+        const cached = source === url ? await getCachedModel(url) : null;   // ฉบับ VR ไฟล์เล็ก ให้แคชของเบราว์เซอร์ดูแล จะได้ไม่ค้างฉบับเก่า
         if (cached && cached.buf) {
             buf = cached.buf;
             $('factory-status').innerText = `⚡ โหลดจากแคชในเครื่อง (ไม่ต้องดาวน์โหลดซ้ำ)...`;
@@ -1205,15 +1210,15 @@ function loadModelFromUrlConfirmed(url, fileName, transform) {
             $('factory-status').innerText = `⬇️ กำลังโหลดโมเดลจาก Cloud...`;
             try {
                 buf = UI
-                    ? await UI.fetchWithProgress(url, (got, total) => UI.download(got, total))
-                    : await fetch(url).then(r => r.arrayBuffer());
+                    ? await UI.fetchWithProgress(source, (got, total) => UI.download(got, total))
+                    : await fetch(source).then(r => r.arrayBuffer());
             } catch (err) {
                 $('factory-status').innerText = `❌ โหลดล้มเหลว`;
                 console.error('ดึงไฟล์โมเดลไม่สำเร็จ:', err);
                 if (UI) UI.fail('ดาวน์โหลดโมเดลไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่', retry);
                 return;
             }
-            putCachedModel(url, fileName, buf); // ไม่ await — เซฟแคชเบื้องหลัง ไม่บล็อกการแสดงผลโมเดล
+            if (source === url) putCachedModel(url, fileName, buf); // ไม่ await — เซฟแคชเบื้องหลัง ไม่บล็อกการแสดงผลโมเดล
         }
         currentModelRawBuffer = buf;
         currentModelRawFileName = fileName;
@@ -6952,7 +6957,9 @@ function animate() {
     // ยกเว้นตอนอยู่ใน VR: แว่นเป็นคนคุมจังหวะเฟรม และ document.hidden ในโหมด immersive ต่างกันตามเบราว์เซอร์
     if (pageHidden && !window.AEC_XR_ACTIVE) return;
     if (window.AecVR) safeCall(() => AecVR.update(frameDt), 'AecVR.update');
-    safeCall(updateAvatarPhysics, 'updateAvatarPhysics');
+    // ใน VR ตำแหน่งผู้เล่น พื้น และกล้อง เป็นของ vr-mode.js ทั้งหมด (ตัวหาพื้นข้างล่างยิงใส่โมเดลเต็ม ทำให้แว่นค้างทุกครั้งที่ขยับ)
+    const inVr = !!window.AEC_XR_ACTIVE;
+    if (!inVr) safeCall(updateAvatarPhysics, 'updateAvatarPhysics');
     safeCall(updateRemoteAvatars, 'updateRemoteAvatars');
     safeCall(updateSpatialAudio, 'updateSpatialAudio');
     safeCall(updateProximityTags, 'updateProximityTags');
@@ -6961,7 +6968,7 @@ function animate() {
     safeCall(checkAutoDeselect, 'checkAutoDeselect');
     safeCall(emitOwnPosition, 'emitOwnPosition');
     runTickers(frameDt); // === GAME FEEL === ทุก ticker/tween ทำงานตรงนี้ ก่อน controls.update เพื่อให้กล้องที่ถูก tween ถูกใช้ในเฟรมเดียวกัน
-    safeCall(() => controls.update(), 'controls.update');
+    if (!inVr) safeCall(() => controls.update(), 'controls.update');
     safeCall(() => renderer.render(scene, camera), 'renderer.render');
 }
 animate();

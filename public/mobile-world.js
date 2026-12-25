@@ -167,7 +167,7 @@
   const COVERS = ['type-selector-overlay', 'marker-editor-overlay', 'ati-overlay', 'aec-creator-modal', 'aec-quiz', 'aec-guide-overlay', 'pm-shade'];
   let covered = false;
   if (window.parent !== window) setInterval(() => {
-    const now = isPhone() && COVERS.some(id => { const el = document.getElementById(id); return !!el && getComputedStyle(el).display !== 'none'; });
+    const now = isPhone() && COVERS.some(id => { const el = document.getElementById(id); return !!el && !el.hasAttribute('data-host') && getComputedStyle(el).display !== 'none'; });
     if (now === covered) return;
     covered = now;
     window.parent.postMessage({ type: 'aec_world_covered', covered }, location.origin);
@@ -175,6 +175,7 @@
 
   window.AecMobile = {
     isPhone,
+    openDrawer,
     closeDrawers,
     // บนมือถือหน้าต่างแชทปิดอยู่ คำแนะนำที่ส่งเข้าแชทจึงไม่มีใครเห็น -> แสดงเป็นข้อความสั้นแทน
     hint(text) { if (isPhone() && window.AecHud) window.AecHud.toast(text, { kind: 'info', life: 4.5 }); }
