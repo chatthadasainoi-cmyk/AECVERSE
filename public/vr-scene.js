@@ -261,6 +261,8 @@ window.AecVrScene = (function () {
   const _down = new THREE.Vector3(0, -1, 0);
   function viewpoint(from) {
     if (!data || !group) return null;
+    const m = model();
+    if (m) { m.updateMatrix(); group.matrix.copy(m.matrix); }      // เรียกได้ก่อนเข้า VR ตำแหน่งโมเดลจึงต้องล่าสุด
     const big = [];
     for (const local of data.boxes) {
       if (local.isEmpty()) continue;

@@ -57,7 +57,7 @@ window.AecLoadUI = (function () {
   let connectTimer = null;
   const CONNECT_TIMEOUT_MS = 15000;
 
-  const START_LABEL = '▶ เริ่มสำรวจ';
+  const START_LABEL = document.documentElement.classList.contains('aec-headset') ? '▶ เข้าโลกแบบ VR' : '▶ เริ่มสำรวจ';
   const canStart = () => state === 'ready' || state === 'empty' || state === 'failed';
 
   function ensureChip() {
