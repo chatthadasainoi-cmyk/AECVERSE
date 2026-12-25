@@ -56,7 +56,7 @@ window.AecGuide = (function () {
       text: () => 'ค้นหาจุดแล้วกด "เดินไป" ตัวละครจะเดินไปเอง' + (isAdmin() ? ' ผู้ดูแลย้ายจุด แก้ไข และลบได้จากรายการเดียวกัน' : '') },
     { id: 'sos', title: 'เรียกรวมพลฉุกเฉิน', panel: [RIGHT, 'marker-list-panel'], at: ['#btn-call-emergency'],
       text: () => 'กดแล้วตัวละครของทุกคนในโลกจะเดินไปจุดรวมพลพร้อมกัน ต้องปักจุดฉุกเฉินไว้ก่อน' },
-    { id: 'talk', title: 'คุยกับคนอื่น', at: ['#hud-voice', '#hud-chat'], any: true, when: () => !phone(),
+    { id: 'talk', title: 'คุยกับคนอื่น', at: ['#hud-voice', '#hud-chat'], any: true, when: () => !phone() && !window.AEC_GUEST,
       text: () => 'กด V เพื่อเปิดหรือปิดไมค์ และกด / เพื่อพิมพ์แชท คนที่อยู่ใกล้กันจะได้ยินเสียงชัดกว่า' },
     { id: 'exit', title: 'จบการเยี่ยมชม', at: ['#tour-exit'], when: playing,
       text: () => 'ดูครบแล้วกดปุ่มนี้เพื่อออกจากโลก 3D' },
@@ -170,6 +170,13 @@ window.AecGuide = (function () {
       .tg-list button:hover{background:var(--panel-2,#131a25);}
       .tg-list button[aria-current]{font-weight:700;color:var(--tg);}
       html:not(.aec-light) .tg-list button[aria-current]{color:#7DB2FB;}
+      html.aec-phone .tg-card{width:min(286px,calc(100vw - 32px));padding:12px 13px;}
+      html.aec-phone .tg-card h3{font-size:14px;margin-bottom:4px;}
+      html.aec-phone .tg-card p{font-size:12.5px;line-height:1.55;}
+      html.aec-phone .tg-foot{margin-top:10px;gap:6px;}
+      html.aec-phone .tg-foot button{height:32px;padding:0 11px;font-size:12px;}
+      html.aec-phone .tg-foot .tg-toc{padding:0 4px;}
+      html.aec-phone .tg-list button{min-height:34px;font-size:12.5px;}
       @media (max-height:430px){.tg-card{padding:12px 14px;}.tg-card p{font-size:12.5px;line-height:1.55;}.tg-foot{margin-top:10px;}.tg-card h3{font-size:14.5px;margin-bottom:3px;}}
       @media (prefers-reduced-motion:reduce){.tg-ring{transition:none;}}
 
@@ -248,7 +255,7 @@ window.AecGuide = (function () {
       body.appendChild(k);
     }
     const p = document.createElement('p');
-    p.textContent = step.text();
+    p.textContent = step.text() + (window.AEC_GUEST && step.panel ? ' (ใช้ได้หลังเข้าสู่ระบบ)' : '');
     body.appendChild(p);
     card.querySelector('.tg-foot').style.display = '';
     card.querySelector('.tg-prev').hidden = i === 0;

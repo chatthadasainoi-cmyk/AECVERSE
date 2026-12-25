@@ -14,6 +14,20 @@
    *** อย่าเอา opacity ไปไว้ใน @media (prefers-reduced-motion:no-preference) เด็ดขาด ***
    เพราะถ้าเครื่องผู้ใช้ปิดอนิเมชันไว้ เอฟเฟกต์จะหายไปทั้งหมดโดยไม่มีสัญญาณอะไรบอก
    ============================================================ */
+// หน้าย่อยอยู่ในหน้าหลักแบบใหม่ (Visitor/Console) แล้ว เปิดตรงๆ จากบุ๊กมาร์ก ลิงก์เก่า หรือแท็บใหม่
+// จะพาเข้าหน้าหลักที่เมนูเดียวกัน แทนที่จะเห็นหน้าตาแบบเก่าที่มีเมนูข้าง
+(function () {
+  if (window.top !== window) return;
+  var USER = { PublicHome: 'home', PublicDigitalTwin: 'twin', PublicProcess: 'process', PublicKnowledge: 'knowledge',
+    PublicAvatar: 'avatar', PublicAboutUs: 'about', PublicSettings: 'settings' };
+  var STAFF = { Digitaltwin: 'twin', WorkOrder: 'workorder', Emergency: 'emergency', Analytics: 'analytics', Reports: 'reports',
+    KnowledgeAdmin: 'knowledge', Avatar: 'avatar', Settings: 'settings' };
+  var file = location.pathname.split('/').pop().replace(/\.html$/, '');
+  var focus = new URLSearchParams(location.search).get('focus');
+  if (USER[file]) location.replace('Visitor.html?as=user' + (focus ? '&twin=' + encodeURIComponent(focus) : '') + '#' + USER[file]);
+  else if (STAFF[file]) location.replace('Console.html#' + STAFF[file]);
+})();
+
 (function () {
   var COVER_MS = 260;   // เวลาที่ม่านค่อยๆ ทึบก่อนเปลี่ยนหน้า
   var REVEAL_MS = 380;  // เวลาที่ม่านจางออกตอนเข้าหน้าใหม่

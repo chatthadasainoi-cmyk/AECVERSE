@@ -33,7 +33,16 @@ window.aecSupabaseClient = function () {
     }
     return _aecSbFallback;
 };
+// โหมดตัวอย่าง (?guest=1): เดินชมได้โดยไม่ล็อกอิน ต่อ server แบบผู้ชม ไม่ส่งอะไรออกไปเลย (ดู guest.js)
+const GUEST_MODE = new URLSearchParams(location.search).get('guest') === '1' && new URLSearchParams(location.search).get('mode') !== 'viewer';
+window.AEC_GUEST = GUEST_MODE;
+async function aecAuthHeaders() {
+    const token = await aecAccessToken();
+    if (!token) throw new Error('ต้องเข้าสู่ระบบก่อน');
+    return { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+}
 async function aecAccessToken() {
+    if (window.AEC_GUEST) return null;      // โหมดตัวอย่าง = ไม่ใช้บัญชีใดๆ
     try {
         const client = window.aecSupabaseClient();
         if (!client) return null;
@@ -776,6 +785,7 @@ function createProceduralAvatar() {
     setAvatarVisual(container, { model: 'engineer' }, '#ff9900'); // ร่างชั่วคราวก่อน self_init บอก config จริง
 }
 if (!VIEWER_MODE) createProceduralAvatar();
+if (GUEST_MODE) setTimeout(() => safeCall(() => setAvatarLabel(avatarModel, 'ผู้เยี่ยมชม', '#EEF2F7'), 'guestLabel'), 0);
 
 function triggerAvatarJump() {
     if (avatarModel && !jumpConfig.isJumping) {
@@ -1263,26 +1273,25 @@ function loadModelFromBlobUrl(blobUrl, fileName, transform, onDone) {
 
 // ---------- Supabase upload (เก็บ config เดิมของผู้ใช้ไว้ ไม่แตะระบบ backend) ----------
 
+// server ตรวจว่าเป็น admin แล้วออก URL อัปโหลดใช้ครั้งเดียวให้ ไฟล์วิ่งตรงไปที่เก็บ
+// (เดิมอัปด้วย anon key ที่ฝังในหน้าเว็บ ซึ่งใครก็ก๊อปไปเขียนทับหรือลบไฟล์ได้)
 async function uploadToSupabase(file) {
-    const fileName = `model_${Date.now()}_${file.name.replace(/\s+/g, '_')}`;
-    const uploadUrl = `${SUPABASE_URL}/storage/v1/object/${SUPABASE_BUCKET}/${fileName}`;
+    const headers = await aecAuthHeaders();
     $('factory-status').innerText = `⬆️ กำลังอัปโหลด ${file.name}... (${(file.size / 1024 / 1024).toFixed(1)} MB)`;
-    const res = await fetch(uploadUrl, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${SUPABASE_ANON_KEY}`, 'Content-Type': 'application/octet-stream', 'x-upsert': 'true' },
-        body: file
-    });
+    const ask = await fetch('/api/storage/model', { method: 'POST', headers, body: JSON.stringify({ fileName: file.name }) });
+    const slot = await ask.json().catch(() => ({}));
+    if (!ask.ok) throw new Error(slot.error || 'ขออัปโหลดไม่สำเร็จ');
+    const res = await fetch(slot.uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
     if (!res.ok) throw new Error(await res.text());
-    return `${SUPABASE_URL}/storage/v1/object/public/${SUPABASE_BUCKET}/${fileName}`;
+    return slot.publicUrl;
 }
 async function deleteFromSupabaseStorage(fileUrl) {
     if (!fileUrl) return;
     try {
         const fileName = decodeURIComponent(fileUrl.split('/').pop());
-        await fetch(`${SUPABASE_URL}/storage/v1/object/${SUPABASE_BUCKET}/${fileName}`, {
-            method: 'DELETE', headers: { 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` }
-        });
-    } catch (err) { console.warn('ลบไฟล์ออกจาก Supabase Storage ไม่สำเร็จ:', err); }
+        const res = await fetch('/api/storage/models/' + encodeURIComponent(fileName), { method: 'DELETE', headers: await aecAuthHeaders() });
+        if (!res.ok) console.warn('ลบไฟล์โมเดลไม่สำเร็จ:', (await res.json().catch(() => ({}))).error || res.status);
+    } catch (err) { console.warn('ลบไฟล์โมเดลไม่สำเร็จ:', err); }
 }
 
 let currentSceneModelUrl = null, currentSceneModelName = null;
@@ -1296,21 +1305,18 @@ window.refreshModelLibrary = async function () {
     if (!listEl) return;
     listEl.innerHTML = '<div class="hint-text">กำลังโหลดรายการ...</div>';
     try {
-        const res = await fetch(`${SUPABASE_URL}/storage/v1/object/list/${SUPABASE_BUCKET}`, {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ prefix: '', limit: 100, sortBy: { column: 'created_at', order: 'desc' } })
-        });
-        const files = await res.json();
-        const modelFiles = (Array.isArray(files) ? files : []).filter(f => /\.(gltf|glb|fbx)$/i.test(f.name));
+        const res = await fetch('/api/storage/models', { headers: await aecAuthHeaders() });
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.error || res.status);
+        const modelFiles = body.files || [];
         if (!modelFiles.length) { listEl.innerHTML = '<div class="hint-text">ยังไม่มีโมเดลที่เคยอัปโหลดไว้</div>'; return; }
         listEl.innerHTML = '';
         modelFiles.forEach(f => {
-            const sizeMb = f.metadata && f.metadata.size ? (f.metadata.size / 1024 / 1024).toFixed(1) + ' MB' : '';
+            const sizeMb = f.size ? (f.size / 1024 / 1024).toFixed(1) + ' MB' : '';
             const displayName = f.name.replace(/^model_\d+_/, ''); // ตัด timestamp prefix ออกให้อ่านง่าย
             const row = document.createElement('div');
             row.className = 'model-lib-row';
-            row.innerHTML = `<div style="overflow:hidden;"><div class="mlr-name">${displayName}</div><div class="mlr-meta">${sizeMb}</div></div>`;
+            row.innerHTML = `<div style="overflow:hidden;"><div class="mlr-name">${escHtml(displayName)}</div><div class="mlr-meta">${sizeMb}</div></div>`;
             const btn = document.createElement('button');
             btn.className = 'mlr-use-btn';
             btn.textContent = 'ใช้โมเดลนี้';
@@ -1329,7 +1335,6 @@ function useModelFromLibrary(fileName) {
     if (mpSocket && mpSocket.connected) mpSocket.emit('model_shared', { url, fileName });
     else loadModelFromUrl(url, fileName);
 }
-window.refreshModelLibrary();
 
 // ============================================================
 // AUTO-COMPRESS ON UPLOAD — ไฟล์ .fbx/.gltf ที่อัปโหลดใหม่จะถูกแปลงเป็น .glb (binary,
@@ -3563,13 +3568,14 @@ async function initMultiplayer() {
     // (session เก็บใน localStorage ของ origin เดียวกัน — หน้า Login เป็นคนสร้างให้)
     const token = await aecAccessToken();
     // โหมดผู้เล่น (ไม่ใช่ viewer ใน iframe) ต้องล็อกอินก่อนเสมอ — ชื่อ/ตัวละครมาจากบัญชี
-    if (!token && !VIEWER_MODE) { window.location.href = 'Login.html'; return; }
+    if (!token && !VIEWER_MODE && !GUEST_MODE) { window.location.href = 'Login.html'; return; }
 
     const SERVER = window.RAILWAY_SERVER_URL || window.location.origin;
     mpSocket = io(SERVER, {
         transports: ['websocket', 'polling'],
-        auth: { token, role: VIEWER_MODE ? 'watcher' : 'player' }
+        auth: { token, role: VIEWER_MODE || GUEST_MODE ? 'watcher' : 'player' }
     });
+    if (GUEST_MODE) mpSocket.emit = () => mpSocket;   // ผู้เยี่ยมชมรับอย่างเดียว
 
     mpSocket.on('connect', () => { dot.style.background = '#22c55e'; txt.innerText = 'เชื่อมต่อแล้ว ✓'; });
     mpSocket.on('disconnect', () => { dot.style.background = '#ef4444'; txt.innerText = 'การเชื่อมต่อขาด...'; });
@@ -3603,6 +3609,7 @@ async function initMultiplayer() {
         if (window.AecGuide) AecGuide.refresh();
         refreshTransformUiPermissions();
         refreshRoleUi();
+        if (canEditData()) window.refreshModelLibrary();   // คลังโมเดลเป็นของพนักงาน รู้สิทธิ์แล้วค่อยขอ
         updateMpAdminBadge(data.adminCount || 0);
 
         // ส่วนเฉพาะ player: ข้อมูลตัวละครของตัวเอง (watcher ได้ self เป็น null)
@@ -5126,7 +5133,7 @@ function setTourChrome() {
     const label = fs ? 'จบการเยี่ยมชม' : 'กลับหน้าเริ่ม';
     const span = btn.querySelector('span');
     if (span && span.textContent !== label) span.textContent = label;
-    btn.setAttribute('aria-label', fs ? 'จบการเยี่ยมชมและไปทำแบบทดสอบ' : 'กลับไปหน้าเริ่มสำรวจ');
+    btn.setAttribute('aria-label', fs ? (GUEST_MODE ? 'จบการเยี่ยมชม' : 'จบการเยี่ยมชมและไปทำแบบทดสอบ') : 'กลับไปหน้าเริ่มสำรวจ');
     if (tourMode && fs) dismissTourPrompt();
 }
 
@@ -5173,6 +5180,13 @@ window.exitTourToQuiz = async function () {
     tourMode = false;
     unlockEscapeKey();
     dismissTourPrompt();
+    if (GUEST_MODE) {   // ไม่มีแบบทดสอบให้ทำ -> ออกจากเต็มจอ กลับหน้าเริ่ม แล้วชวนเข้าสู่ระบบ
+        if (inHostFrame) askHost('aec_tour_end');
+        else if (isFullscreen()) { try { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (err) { /* ออกไปแล้ว */ } }
+        returnToLobby();
+        window.AecGuest.ask('แบบทดสอบ', 'จบการเยี่ยมชมตัวอย่างแล้ว เข้าสู่ระบบเพื่อทำแบบทดสอบ รับใบประกาศ และเข้าโลกเดียวกับคนอื่น');
+        return;
+    }
     if (QUIZ_AS_POPUP && window.AecQuiz) {
         // ออกจากเต็มจอเหมือนเดิม แต่ไม่เปลี่ยนหน้า (ในเฟรม: หน้าแม่เป็นคนออกให้)
         if (inHostFrame) askHost('aec_tour_end');

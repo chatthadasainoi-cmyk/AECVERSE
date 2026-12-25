@@ -24,6 +24,8 @@
   let worldReady = false;
   let saving = Promise.resolve();
   let announcedAll = false;
+  let guest = false;            // โหมดตัวอย่าง (?guest=1 และยังไม่ล็อกอิน) ไม่มีบัญชี ไม่บันทึกอะไร
+  let twinFocus = '';           // QR ที่ชี้ไปหน้า Digital Twin (?twin=<ชนิดอุปกรณ์>)
 
   const tasks = () => meta.onboardingTasks || {};
   const viewed = () => meta.tourViewed || {};
@@ -32,6 +34,7 @@
   // ---------- บันทึกลงบัญชี (ต่อคิว กันเขียนทับกันเอง) ----------
   function saveMeta(patch) {
     Object.assign(meta, patch);
+    if (guest) return saving;
     saving = saving.then(async () => {
       try {
         const { data, error } = await sb().auth.updateUser({ data: patch });
@@ -48,6 +51,7 @@
     return saveMeta({ onboardingTasks: next });
   }
   async function reloadMeta() {
+    if (guest) return;
     try {
       const { data } = await sb().auth.getUser();
       if (data && data.user) meta = data.user.user_metadata || {};
@@ -112,14 +116,16 @@
     $('count').textContent = s.total ? ('ดูแล้ว ' + s.seen + '/' + s.total) : '';
 
     // บล็อกบน: สิ่งที่ควรทำต่อ
-    const preAlt = !s.pre ? ['ทำแบบทดสอบก่อนชม', () => openQuiz('pre')] : null;
+    const preAlt = !s.pre && !guest ? ['ทำแบบทดสอบก่อนชม', () => openQuiz('pre')] : null;
     if (!worldReady) {
       setNext('เริ่มต้น', '', 'กด "เริ่มสำรวจ" ในโลก 3D แล้วเลือกจุดที่จะเดินไปดู', null, preAlt);
     } else if (next) {
       setNext('จุดถัดไป · ' + (missions.indexOf(next) + 1) + ' จาก ' + s.total, next.name, '',
         ['เดินไปที่นี่', () => walkTo(next.id)], preAlt);
-    } else if (!s.tour) {
+    } else if (!s.tour || (guest && !s.total)) {
       setNext('ภารกิจ', '', 'ยังไม่มีจุดให้เดินชม เดินสำรวจได้อิสระ', null, preAlt);
+    } else if (guest) {
+      setNext('ดูครบทุกจุดแล้ว', '', 'เข้าสู่ระบบเพื่อทำแบบทดสอบและรับใบประกาศ', ['เข้าสู่ระบบ', () => window.AecGuest.login()], null);
     } else if (!s.post) {
       setNext('ดูครบทุกจุดแล้ว', 'แบบทดสอบหลังชม', '', ['เริ่มทำแบบทดสอบ', () => openQuiz('post')], preAlt);
     } else if (meta.certUrl) {
@@ -182,7 +188,7 @@
         announcedAll = true;
         // virtualTourVisited = เงื่อนไขใบประกาศแบบ "ผ่าน + เข้าชมทัวร์" ฝั่ง server
         markTasks(['virtualTourVisited', 'tourMissionsDone']);
-        toast('ดูครบทุกจุดแล้ว ทำแบบทดสอบหลังชมได้เลย');
+        toast(guest ? 'ดูครบทุกจุดแล้ว' : 'ดูครบทุกจุดแล้ว ทำแบบทดสอบหลังชมได้เลย');
       }
     }
     if (changed) render();
@@ -197,6 +203,7 @@
     }
   }
   function openQuiz(phase) {
+    if (guest) { window.AecGuest.ask('แบบทดสอบ'); return; }
     let q = null;
     try { q = world.contentWindow && world.contentWindow.AecQuiz; } catch (e) {}
     if (!q) { go('knowledge'); return; }   // โลกยังไม่โหลด -> ใช้หน้าแบบทดสอบแทน
@@ -221,7 +228,7 @@
     about:     { title: 'เกี่ยวกับเรา', file: 'PublicAboutUs.html' },
     settings:  { title: 'ตั้งค่าแชทและเสียง', file: 'PublicSettings.html' },
   };
-  const FILE_TO_ROUTE = { 'PublicVirtualTour.html': 'metaverse', 'Visitor.html': 'metaverse' };
+  const FILE_TO_ROUTE = { 'Visitor.html': 'metaverse' };
   Object.keys(ROUTES).forEach(k => { if (ROUTES[k].file) FILE_TO_ROUTE[ROUTES[k].file] = k; });
   let route = 'home';
   let worldUrl = 'index.html';
@@ -236,6 +243,11 @@
 
   function go(name, opts) {
     if (!ROUTES[name]) name = 'home';
+    if (guest && name !== 'metaverse') {      // โหมดตัวอย่างเข้าได้แค่โลก 3D
+      window.AecGuest.ask(name === 'home' ? 'หน้านี้' : 'หน้า "' + ROUTES[name].title + '" ');
+      if (route === 'metaverse') { history.replaceState(null, '', location.pathname + location.search + '#metaverse'); return; }
+      name = 'metaverse';
+    }
     const r = ROUTES[name];
     route = name;
     document.querySelectorAll('#tabs .tab').forEach(t => {
@@ -249,7 +261,10 @@
       $('pageTitle').textContent = r.title;
       pageFrame.title = r.title;
       $('popBtn').href = r.file;
-      if (!(opts && opts.keepFrame)) pageFrame.setAttribute('src', r.file);
+      if (!(opts && opts.keepFrame)) {
+        pageFrame.setAttribute('src', r.file + (name === 'twin' && twinFocus ? '?focus=' + encodeURIComponent(twinFocus) : ''));
+        twinFocus = '';
+      }
     } else if (pageFrame.getAttribute('src') !== 'about:blank') {
       pageFrame.setAttribute('src', 'about:blank');
     }
@@ -481,7 +496,20 @@
   (async function init() {
     let session = null;
     try { session = (await sb().auth.getSession()).data.session; } catch (e) {}
-    if (!session) { window.location.href = 'Login.html?next=Visitor.html'; return; }
+    const q = new URLSearchParams(location.search);
+    if (!session && q.get('guest') === '1') {
+      guest = true;
+      document.body.classList.add('guest');
+      $('guestBar').hidden = false;
+      worldUrl = 'index.html?guest=1';
+      go('metaverse');
+      setInterval(poll, 700);
+      if (typeof initPortalLiveFeed === 'function') initPortalLiveFeed(); // eslint-disable-line no-undef
+      return;
+    }
+    // พา query เดิมไปด้วย สแกน QR แล้วต้องล็อกอินก่อน จะได้กลับมาที่อุปกรณ์เดิม
+    if (!session) { window.location.href = 'Login.html?next=' + encodeURIComponent('Visitor.html' + location.search); return; }
+    twinFocus = q.get('twin') || '';
     meta = session.user.user_metadata || {};
     const email = session.user.email || '';
     $('meEmail').textContent = meta.display_name || email || '—';
@@ -490,14 +518,14 @@
     const focus = new URLSearchParams(location.search).get('focus');
     worldUrl = 'index.html' + (focus ? '?focus=' + encodeURIComponent(focus) : '');
     renderEvents();
-    checkAdmin(session.access_token, !!focus);
+    checkAdmin(session.access_token, !!focus || !!twinFocus);
     // สแกน QR มาพร้อม ?focus= -> เข้าโลกเลย ไม่งั้นเริ่มที่หน้าข้อมูลโรงงาน
-    go(location.hash.slice(1) || (focus ? 'metaverse' : 'home'));
+    go(location.hash.slice(1) || (focus ? 'metaverse' : twinFocus ? 'twin' : 'home'));
     setInterval(poll, 700);
     setInterval(pollAlarm, 700);
     if (typeof initPortalLiveFeed === 'function') initPortalLiveFeed(); // eslint-disable-line no-undef
   })();
 
   // ให้ชุดทดสอบเรียกได้
-  window.__visitor = { state, render, poll, go, logEvent, get route() { return route; }, get meta() { return meta; } };
+  window.__visitor = { state, render, poll, go, logEvent, get route() { return route; }, get guest() { return guest; }, get meta() { return meta; } };
 })();

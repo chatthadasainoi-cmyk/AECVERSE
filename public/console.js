@@ -21,7 +21,7 @@
     settings:  { title: 'ตั้งค่า', file: 'Settings.html' },
   };
   // ไฟล์ -> แท็บ (ใช้ตอนหน้าในแผงลิงก์ไปหน้าอื่นเอง จะได้ย้ายแท็บตาม)
-  const FILE_TO_ROUTE = { 'Dashboard.html': 'metaverse' };
+  const FILE_TO_ROUTE = {};
   Object.keys(ROUTES).forEach(k => { if (ROUTES[k].file) FILE_TO_ROUTE[ROUTES[k].file] = k; });
 
   const $ = id => document.getElementById(id);

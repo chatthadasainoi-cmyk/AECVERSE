@@ -7,7 +7,7 @@
 
 const PORTAL_NAV = [
     { href: 'PublicHome.html', label: 'Home', icon: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>' },
-    { href: 'PublicVirtualTour.html', label: 'Virtual Tour', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 010 18M12 3a9 9 0 000 18M3 12h18"/>' },
+    { href: 'Visitor.html#metaverse', label: 'Virtual Tour', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 010 18M12 3a9 9 0 000 18M3 12h18"/>' },
     { href: 'PublicDigitalTwin.html', label: 'Digital Twin', icon: '<path d="M9 3L3 6v15l6-3 6 3 6-3V3l-6 3-6-3z"/><path d="M9 3v15M15 6v15"/>' },
     { href: 'PublicProcess.html', label: 'Process', icon: '<path d="M3 12h4l3-8 4 16 3-8h4"/>' },
     { href: 'PublicAboutUs.html', label: 'About Us', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/>' },
@@ -70,7 +70,7 @@ async function handlePortalLogout() {
 // ---------------------------------------------------------------------
 const ONBOARDING_TASKS = [
     { id: 'avatarSaved', label: 'ปรับแต่งตัวละคร (Avatar)', href: 'PublicAvatar.html', icon: '🧍' },
-    { id: 'virtualTourVisited', label: 'เข้าชม Virtual Tour', href: 'PublicVirtualTour.html', icon: '🧭' },
+    { id: 'virtualTourVisited', label: 'เข้าชม Virtual Tour', href: 'Visitor.html#metaverse', icon: '🧭' },
     { id: 'digitalTwinVisited', label: 'เข้าชม Digital Twin', href: 'PublicDigitalTwin.html', icon: '🗺️' },
     { id: 'knowledgeCheckPassed', label: 'ทำแบบทดสอบผ่านเกณฑ์', href: 'PublicKnowledge.html', icon: '📘' },
     { id: 'settingsVisited', label: 'ตั้งค่า Chat & Voice', href: 'PublicSettings.html', icon: '⚙️' }

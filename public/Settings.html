@@ -725,7 +725,7 @@
 
                         <label class="qr-field-label">เปิดในหน้า</label>
                         <select id="qrPageSelect" class="qr-select" style="margin-bottom:18px;" onchange="renderQrPreview()">
-                            <option value="PublicVirtualTour.html">Virtual Tour (มี Avatar เดินสำรวจได้)</option>
+                            <option value="Visitor.html">Virtual Tour (มี Avatar เดินสำรวจได้)</option>
                             <option value="PublicDigitalTwin.html">Digital Twin (ดูข้อมูลอย่างเดียว ไม่มี Avatar)</option>
                         </select>
 
@@ -1169,20 +1169,14 @@
         // AR — เลือกโมเดลจากคลัง Supabase แล้วสร้าง QR ไปที่ ar.html
         // ผู้ชมสแกนแล้วเห็นโมเดลลอยในที่จริง แตะชิ้นส่วนดูข้อมูลได้ (ไม่ต้องล็อกอิน)
         // ============================================================
-        const AR_SUPABASE_URL = 'https://hzlokmixfkfrmkuucfhg.supabase.co';
-        const AR_SUPABASE_BUCKET = 'models';
-        const AR_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh6bG9rbWl4Zmtmcm1rdXVjZmhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI1NzA5NTUsImV4cCI6MjA5ODE0Njk1NX0.DSj0c7XN979948Iq5rGmWqI9ddcbg56OmfKFin--Luo';
 
         (async function initArModelSelect() {
             const sel = document.getElementById('arModelSelect');
             if (!sel) return;
             try {
-                const res = await fetch(`${AR_SUPABASE_URL}/storage/v1/object/list/${AR_SUPABASE_BUCKET}`, {
-                    method: 'POST',
-                    headers: { Authorization: `Bearer ${AR_ANON_KEY}`, 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ prefix: '', limit: 100, sortBy: { column: 'created_at', order: 'desc' } })
-                });
-                const files = await res.json();
+                const { data: { session } } = await supabaseClient.auth.getSession();
+                const res = await fetch('/api/storage/models', { headers: { Authorization: 'Bearer ' + (session ? session.access_token : '') } });
+                const files = (await res.json()).files;
                 // AR รองรับเฉพาะ .glb/.gltf — .fbx โหลดในหน้า AR ไม่ได้ จึงไม่เอามาให้เลือกให้เข้าใจผิด
                 const models = (Array.isArray(files) ? files : []).filter(f => /\.(glb|gltf)$/i.test(f.name));
                 if (!models.length) {
@@ -1190,9 +1184,9 @@
                     return;
                 }
                 sel.innerHTML = '<option value="">— เลือกโมเดล —</option>' + models.map(f => {
-                    const mb = f.metadata && f.metadata.size ? ' (' + (f.metadata.size / 1048576).toFixed(1) + ' MB)' : '';
-                    const label = f.name.replace(/^model_\d+_/, '') + mb;
-                    return `<option value="${f.name.replace(/"/g, '&quot;')}">${label}</option>`;
+                    const mb = f.size ? ' (' + (f.size / 1048576).toFixed(1) + ' MB)' : '';
+                    const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+                    return `<option value="${esc(f.name)}">${esc(f.name.replace(/^model_\d+_/, ''))}${mb}</option>`;
                 }).join('');
             } catch (err) {
                 console.error('[AR] โหลดรายการโมเดลไม่สำเร็จ:', err);
