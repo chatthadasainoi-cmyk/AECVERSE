@@ -24,8 +24,8 @@ window.AecVR = (function () {
   let aimMesh = null;        // ชิ้นส่วนที่ลำแสงชน — ใช้ตอนจิ้มดูข้อมูล
   let ready = false;
 
-  const SPEED = 2.4;         // เมตรต่อวินาที ตอนเดินด้วยอนาล็อก
-  const WARP_MAX = 25;       // วาร์ปได้ไกลสุดกี่เมตร
+  const SPEED = 5;           // หน่วยต่อวินาที ตอนดันอนาล็อกสุด (จอปกติ 7.2 ในแว่นช้ากว่านิดเพื่อไม่ให้เวียนหัว)
+  const WARP_MAX = 40;       // วาร์ปได้ไกลสุดกี่เมตร
   const GAZE_HOLD_MS = 350;  // แว่นใส่มือถือ: แตะค้างเกินนี้ = เดินหน้า
   let turnLatch = false;     // โยกอนาล็อกขวาหนึ่งครั้ง = หันหนึ่งครั้ง
   const DEADZONE = 0.15;     // ปัดค่าอนาล็อกที่สั่นเองรอบๆ ศูนย์ทิ้ง
@@ -35,9 +35,7 @@ window.AecVR = (function () {
   const _rayOrigin = new THREE.Vector3();
   const _rayDir = new THREE.Vector3();
   const _head = new THREE.Vector3();       // หัวผู้ใช้ในโลก (อัปเดตทุกเฟรม)
-  const _normal = new THREE.Vector3();
   const _mat = new THREE.Matrix4();
-  const raycaster = new THREE.Raycaster();
 
   function say(text, color) {
     if (typeof mpAppendChat === 'function') mpAppendChat({ name: '🥽 VR', color: color || '#a855f7', text });
@@ -78,7 +76,7 @@ window.AecVR = (function () {
     host.appendChild(btn);
     const hint = document.createElement('div');
     hint.id = 'vr-hint';
-    hint.textContent = 'อนาล็อกซ้าย = เดิน · อนาล็อกขวา = หันตัว · เหนี่ยวไกเล็งอุปกรณ์แล้วปล่อย = ดูข้อมูลที่ข้อมือ (จิ้มซ้ำได้เรื่อยๆ เล็งที่ว่างแล้วปล่อย = ปิดป้าย) · ปุ่มบีบเล็งพื้นแล้วปล่อย = วาร์ป';
+    hint.textContent = 'กำลังแสดงในแว่น VR วิธีบังคับขึ้นเป็นป้ายอยู่ตรงหน้าในแว่น';
     host.appendChild(hint);
     btn.addEventListener('click', toggle);
 
@@ -112,6 +110,9 @@ window.AecVR = (function () {
     }
   }
 
+  // แว่นที่เปิดเบราว์เซอร์ในตัว (ไม่ได้ต่อคอม) แรงพอๆ กับมือถือ ต้องใช้โมเดลฉบับเบาตั้งแต่โหลด
+  const isStandalone = () => /OculusBrowser|Quest|Pico|Wolvic|Firefox Reality|VIVE|VR Browser|Mobile VR/i.test(navigator.userAgent);
+
   // มือถือ Android ตอบว่า "รองรับ VR" ด้วย (แบบสอดในกล่องกระดาษ) ถ้าเชื่อตามนั้นคนใช้มือถือจะถูกพาเข้า VR หมด
   // จึงนับเฉพาะเบราว์เซอร์ในแว่น กับคอมที่ต่อแว่นอยู่ — อยากใช้มือถือใส่แว่นให้เปิดด้วย ?vr=1
   function isHeadsetDevice() {
@@ -119,7 +120,7 @@ window.AecVR = (function () {
     try { q += window.top.location.search; } catch (e) { /* ฝังข้ามโดเมน */ }
     if (/[?&]vr=1/.test(q)) return true;
     const ua = navigator.userAgent;
-    if (/OculusBrowser|Quest|Pico|Wolvic|Firefox Reality|VIVE|VR Browser|Mobile VR/i.test(ua)) return true;
+    if (isStandalone()) return true;
     if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return false;
     return !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);   // มือถือที่เปิด "เว็บไซต์เดสก์ท็อป"
   }
@@ -340,8 +341,10 @@ window.AecVR = (function () {
     // ติดป้ายไว้กับมือที่จิ้ม — ยกขึ้นมาดูเหมือนดูนาฬิกา
     // วางไว้ "เหนือและเยื้องมาทางตัว" ไม่ใช่ปลายลำแสง ป้ายจะได้ไม่บังเป้าที่กำลังเล็ง
     const host = controller || controllers[0];
+    helpUntil = 0;
     if (host && panel) {
       if (panel.parent !== host) host.add(panel);
+      panel.scale.setScalar(1);
       if (host.userData.gaze) {          // แว่นใส่มือถือไม่มีคอนโทรลเลอร์ -> ลอยป้ายไว้ตรงหน้า
         panel.position.set(0, -0.05, -0.8);
         panel.rotation.set(0, 0, 0);
@@ -360,12 +363,45 @@ window.AecVR = (function () {
       console.warn('[VR] แผงข้อมูลบนจอทำงานไม่สำเร็จ แต่ป้ายในแว่นยังใช้ได้:', err);
     }
 
+    if (session && window.AecVrScene) window.AecVrScene.highlight(mesh);
     say('ดูข้อมูล: ' + title);
   }
 
   function hideWristPanel() {
+    helpUntil = 0;
     if (panel) panel.visible = false;
+    if (window.AecVrScene) window.AecVrScene.highlight(null);
   }
+
+  // ---------- วิธีบังคับ ----------
+  // คำแนะนำเดิมส่งเข้าแชทซึ่งเป็น HTML คนใส่แว่นมองไม่เห็น จึงขึ้นเป็นป้ายลอยตรงหน้าตอนเริ่ม
+  // แล้วบอกด้วยว่าเจอคอนโทรลเลอร์หรือยัง หายไปเมื่อเริ่มเดินหรือกดไก
+  let helpUntil = 0, helpKey = '', frames = 0;   // เฟรมแรกๆ แว่นยังไม่บอกตำแหน่งหัวที่ถูกต้อง
+  function describeInputs() {
+    const src = Array.from((session && session.inputSources) || []);
+    if (!src.length) return { key: 'none', desc: 'ยังไม่พบคอนโทรลเลอร์ กดปุ่มใดก็ได้บนคอนโทรลเลอร์ให้ตื่น หรือยกมือขึ้นให้แว่นเห็น', steps: [] };
+    if (src.some(s => hasStick(s))) return { key: 'pad', desc: 'เจอคอนโทรลเลอร์แล้ว ' + src.length + ' ข้าง', steps: ['อนาล็อกซ้าย: เดินไปทางที่หันหน้า', 'อนาล็อกขวา: หันซ้าย-ขวา', 'ปุ่มบีบข้างด้าม: ชี้พื้นแล้วปล่อยเพื่อวาร์ป', 'ไก: ชี้อุปกรณ์แล้วปล่อยเพื่อดูข้อมูล'] };
+    if (src.some(s => s.hand)) return { key: 'hand', desc: 'กำลังใช้มือเปล่า', steps: ['จีบนิ้วค้างไว้: เดินไปทางที่หันหน้า', 'จีบนิ้วสั้นๆ: ดูข้อมูลอุปกรณ์ที่ชี้อยู่'] };
+    return { key: 'gaze', desc: 'บังคับด้วยปุ่มเดียว', steps: ['กดค้าง: เดินไปทางที่หันหน้า', 'กดสั้นๆ: ดูข้อมูลสิ่งที่มองอยู่'] };
+  }
+  function updateHelp() {
+    if (!helpUntil) return;
+    if (performance.now() > helpUntil) { hideWristPanel(); return; }
+    const d = describeInputs();
+    if (d.key !== helpKey) {
+      if (helpKey === 'none') helpUntil = performance.now() + 20000;   // เพิ่งเจอคอนโทรลเลอร์ ให้เวลาอ่าน
+      helpKey = d.key;
+      drawWristPanel({ title: 'วิธีบังคับใน VR', desc: d.desc, steps: d.steps });
+    }
+    if (!panel.visible && frames > 5) {                              // วางไว้ตรงหน้าครั้งเดียว ไม่ลอยตามหัว
+      if (panel.parent !== scene) scene.add(panel);
+      panel.position.set(_head.x + _fwd.x * 1.5, _head.y - 0.1, _head.z + _fwd.z * 1.5);
+      panel.rotation.set(0, Math.atan2(-_fwd.x, -_fwd.z), 0);
+      panel.scale.setScalar(3);
+      panel.visible = true;
+    }
+  }
+  function showHelp() { helpKey = ''; panel.visible = false; helpUntil = performance.now() + 60000; }
 
   // ---------- คอนโทรลเลอร์ ----------
   function setupControllers() {
@@ -390,6 +426,7 @@ window.AecVR = (function () {
       c.addEventListener('selectstart', e => {
         c.userData.aiming = 'info';
         c.userData.gaze = !!(e.data && e.data.targetRayMode === 'gaze');
+        c.userData.holdWalk = !hasStick(e.data);   // มือเปล่า/แว่นปุ่มเดียว ไม่มีอนาล็อก -> กดค้างเพื่อเดิน
         c.userData.pressedAt = performance.now();
       });
       c.addEventListener('selectend', () => {
@@ -444,12 +481,11 @@ window.AecVR = (function () {
     dolly.position.x += x - _head.x;
     dolly.position.z += z - _head.z;
     if (typeof y === 'number') {
-      dolly.position.y = y;
-      if (typeof avatarModel !== 'undefined' && avatarModel) avatarModel.position.y = y;
+      dolly.position.y = floorY = y;
     }
     dolly.updateMatrixWorld(true);
     readHead();
-    syncAvatar(true);
+    syncAvatar();
   }
 
   // หันทีละ 30 องศารอบหัวผู้ใช้ — หมุนลื่นๆ ทำให้เวียนหัว
@@ -464,39 +500,68 @@ window.AecVR = (function () {
   }
 
   // ให้ตัวละครในโลกตามตำแหน่งและทิศของคนใส่แว่น คนอื่นจะได้เห็นว่าเราอยู่ตรงไหน
-  function syncAvatar(moved) {
+  function syncAvatar() {
     if (typeof avatarModel === 'undefined' || !avatarModel) return;
     avatarModel.position.x = _head.x;
     avatarModel.position.z = _head.z;
+    avatarModel.position.y = dolly.position.y + footDrop();
     avatarModel.rotation.y = Math.atan2(-_fwd.x, -_fwd.z);
     avatarModel.visible = false;      // ไม่งั้นจะมองเห็นข้างในหัวตัวเอง (คนอื่นยังเห็นเราตามปกติ)
-    if (moved && typeof groundSnapped !== 'undefined') groundSnapped = false;   // หาระดับพื้นของที่ใหม่
   }
 
-  // ยกแท่นยืนให้อยู่ระดับพื้นตรงนั้น ระบบหาพื้นเดิมคำนวณให้อยู่แล้ว
-  function followGround() {
-    if (typeof dynamicGroundY === 'undefined') return;
-    if (dynamicGroundY !== null) dolly.position.y = dynamicGroundY;
+  // จุดหมุนของตัวละครอยู่เหนือฝ่าเท้า ส่วนแท่นยืนต้องอยู่ระดับพื้น ไม่งั้นคนใส่แว่นจะลอย
+  const footDrop = () => (typeof avatarFootDrop !== 'undefined' && avatarFootDrop !== null ? avatarFootDrop : 0.9);
+
+  // ยืนตามระดับพื้นจริง ขึ้นลงนุ่มๆ · ใช้ตารางช่องของฉากเบา จึงทำทุกเฟรมได้
+  const DOWN = new THREE.Vector3(0, -1, 0);
+  let floorY = null, searchedStart = false;
+  // จุดเกิดอยู่นอกขอบโรงงาน บนจอยังเห็นภาพรวม แต่ในแว่นจะลอยอยู่กลางที่ว่าง -> พาไปยืนบนพื้นที่ใกล้ที่สุด
+  function nearestFloor() {
+    const y = dolly.position.y + 12;
+    const at = (x, z) => { _rayOrigin.set(x, y, z); const h = window.AecVrScene.ray(_rayOrigin, DOWN, 30); return h && h.up > 0.8 ? h : null; };
+    for (let r = 4; r <= 600; r += 5) {
+      for (let k = 0; k < 24; k++) {
+        const dx = Math.cos(k * Math.PI / 12), dz = Math.sin(k * Math.PI / 12);
+        // ต้องเป็นลานจริงต่อเนื่องอย่างน้อย 20 หน่วย ไม่ใช่ขอบบางๆ ของฐาน
+        const run = [0, 5, 10, 15, 20].map(d => at(_head.x + dx * (r + d), _head.z + dz * (r + d)));
+        if (run.every(h => h && Math.abs(h.point.y - run[0].point.y) < 1.5)) return run[2].point;
+      }
+    }
+    return null;
+  }
+  function followGround(dt) {
+    if (!window.AecVrScene || frames < 4) return;
+    const first = floorY === null, from = first ? dolly.position.y : floorY;
+    _rayOrigin.set(_head.x, from + (first ? 2.5 : 1.2), _head.z);
+    const hit = window.AecVrScene.ray(_rayOrigin, DOWN, first ? 7 : 4.2);
+    if (!hit) {                                        // ไม่มีพื้นใต้เท้า อยู่ระดับเดิมไปก่อน
+      if (first && !searchedStart && window.AecVrScene.stats()) { searchedStart = true; const p = nearestFloor(); if (p) { teleport(p.x, p.z, p.y); showHelp(); } }
+      return;
+    }
+    if (hit.up < 0.4) return;                          // ผิวชันเกินจะยืน (ห้ามมองทะลุไปหาชั้นล่าง จะตกลงไปใต้พื้น)
+    floorY = hit.point.y;
+    dolly.position.y = first ? floorY : THREE.MathUtils.damp(dolly.position.y, floorY, 12, dt);
   }
 
+  function hasStick(src) { return !!(src && !src.hand && src.gamepad && src.gamepad.axes && src.gamepad.axes.length >= 2); }
   function readStick(src) {
     const gp = src && src.gamepad;
     if (!gp || !gp.axes) return null;
-    // มาตรฐาน xr-standard: axes[2],[3] คืออนาล็อก ส่วนบางเครื่องเก่าใช้ [0],[1]
-    const x = gp.axes.length > 3 ? gp.axes[2] : gp.axes[0];
-    const y = gp.axes.length > 3 ? gp.axes[3] : gp.axes[1];
+    // มาตรฐาน xr-standard: [2],[3] คืออนาล็อก [0],[1] คือแผ่นสัมผัส บางรุ่นมีแต่แผ่นสัมผัส -> ใช้คู่ที่ถูกดันอยู่
+    let x = gp.axes[0] || 0, y = gp.axes[1] || 0;
+    if (gp.axes.length > 3 && Math.hypot(gp.axes[2], gp.axes[3]) >= Math.hypot(x, y)) { x = gp.axes[2]; y = gp.axes[3]; }
     if (Math.abs(x) < DEADZONE && Math.abs(y) < DEADZONE) return null;
     return { x, y };
   }
 
   function isGazeWalking(c) {
-    return !!(c.userData.gaze && c.userData.aiming && performance.now() - c.userData.pressedAt > GAZE_HOLD_MS);
+    return !!(c.userData.holdWalk && c.userData.aiming && performance.now() - c.userData.pressedAt > GAZE_HOLD_MS);
   }
 
   function updateLocomotion(dt) {
     if (!session) return;
     const sources = Array.from(session.inputSources || []);
-    const pads = sources.filter(s => s.gamepad);
+    const pads = sources.filter(hasStick);
     let mx = 0, my = 0, turning = false;
     for (const src of pads) {
       const stick = readStick(src);
@@ -513,7 +578,13 @@ window.AecVR = (function () {
     }
     if (!turning) turnLatch = false;
     if (controllers.some(isGazeWalking)) my = -1;
+    // แว่นที่ต่อคอม: เดินด้วยคีย์บอร์ดได้ด้วย เผื่อคอนโทรลเลอร์ไม่ติด
+    if (!mx && !my && typeof moveStatus !== 'undefined') {
+      mx = (moveStatus.right ? 1 : 0) - (moveStatus.left ? 1 : 0);
+      my = (moveStatus.backward ? 1 : 0) - (moveStatus.forward ? 1 : 0);
+    }
     if (!mx && !my) return;
+    if (helpUntil) helpUntil = Math.min(helpUntil, performance.now() + 2500);
     // เดินตามทิศที่ "หันหน้าอยู่จริง" ไม่ใช่ทิศของแท่นยืน — ผู้ใช้หันหัวไปทางไหนก็เดินทางนั้น
     _right.set(-_fwd.z, 0, _fwd.x);            // ขวามือของทิศหน้าบนระนาบพื้น
     const step = SPEED * dt;
@@ -521,30 +592,21 @@ window.AecVR = (function () {
     const dz = (_fwd.z * -my + _right.z * mx) * step;
     dolly.position.x += dx; dolly.position.z += dz;
     _head.x += dx; _head.z += dz;
-    syncAvatar(true);
+    syncAvatar();
   }
 
   function setRay(c) {
     _mat.identity().extractRotation(c.matrixWorld);
     _rayOrigin.setFromMatrixPosition(c.matrixWorld);
     _rayDir.set(0, 0, -1).applyMatrix4(_mat).normalize();
-    raycaster.set(_rayOrigin, _rayDir);
-    raycaster.far = 40;
   }
 
-  // ชิ้นเบาเท่านั้น (รายการเดียวกับที่ใช้ตอนเอาเมาส์ชี้) — ท่อที่รวมเป็นก้อนเดียวมีหลายล้านสามเหลี่ยม
-  // ยิงตรวจทุกเฟรมภาพในแว่นจะค้าง
-  function castLight() {
-    if (typeof hoverList === 'undefined' || !hoverList.length) return null;
-    return raycaster.intersectObjects(hoverList, false)[0] || null;
-  }
+  const cast = () => (window.AecVrScene ? window.AecVrScene.ray(_rayOrigin, _rayDir, 60) : null);
 
-  // ปล่อยไกแล้วยังไม่โดนชิ้นเบา -> ตรวจทั้งโมเดลครั้งเดียว (เท่ากับคลิกเมาส์หนึ่งครั้ง)
   function castAll(c) {
-    if (typeof factoryModel === 'undefined' || !factoryModel) return null;
     setRay(c);
-    const hit = castLight() || raycaster.intersectObject(factoryModel, true)[0];
-    return hit ? hit.object : null;
+    const hit = cast();
+    return hit && hit.mesh;
   }
 
   // จุดวาร์ป: พื้นผิวที่หงายขึ้น หรือพื้นระดับที่ยืนอยู่ — เล็งผนังวาร์ปไม่ได้
@@ -555,8 +617,7 @@ window.AecVR = (function () {
       if (d > 0 && d < WARP_MAX) floor = { d, p: _rayOrigin.clone().addScaledVector(_rayDir, d) };
     }
     if (hit && hit.distance < WARP_MAX && (!floor || hit.distance < floor.d)) {
-      const up = hit.face ? _normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).y : 0;
-      return up > 0.6 ? hit.point.clone() : null;
+      return hit.up > 0.6 ? hit.point.clone() : null;
     }
     return floor && floor.p;
   }
@@ -570,13 +631,13 @@ window.AecVR = (function () {
     const t0 = performance.now();
     if (t0 < nextCastAt) return;                 // ใช้ผลเดิมไปก่อน
     setRay(c);
-    const hit = castLight();
-    nextCastAt = performance.now() + Math.max(50, (performance.now() - t0) * 4);   // เครื่องช้ายิ่งเว้นนาน
+    const hit = cast();
+    nextCastAt = performance.now() + (performance.now() - t0) * 4;   // เครื่องช้ายิ่งเว้นนาน
     // ฟ้าตอนจิ้มดูข้อมูล ส้มตอนวาร์ป — รู้ได้ทันทีว่ากำลังจะทำอะไร
     const info = c.userData.aiming === 'info';
     const line = c.getObjectByName('aim');
     if (line && line.material) line.material.color.setHex(info ? 0x549CFC : 0xF59E0B);
-    aimMesh = info && hit ? hit.object : null;
+    aimMesh = info && hit ? hit.mesh : null;
     aimHit = info ? null : warpPoint(hit);
     marker.visible = !!aimHit;
     if (aimHit) marker.position.set(aimHit.x, aimHit.y + 0.02, aimHit.z);
@@ -585,9 +646,11 @@ window.AecVR = (function () {
   // เรียกจากลูปวาดภาพหลักทุกเฟรม
   function update(dt) {
     if (!session || !renderer.xr.isPresenting) return;
-    if (readHead()) { syncAvatar(false); updateLocomotion(dt || 0.016); }
+    if (window.AecVrScene) window.AecVrScene.tick();
+    frames++;
+    if (readHead()) { syncAvatar(); updateLocomotion(dt || 0.016); updateHelp(); }
     updateAim();
-    followGround();
+    followGround(dt || 0.016);
   }
 
   // ---------- เข้า/ออกโหมด VR ----------
@@ -607,6 +670,8 @@ window.AecVR = (function () {
       if (!marker) marker = makeMarker();
       if (!panel) panel = makeWristPanel();
       renderer.xr.enabled = true;
+      // แว่นไร้สาย: ลดความละเอียดลงเล็กน้อย แลกกับภาพที่ลื่น (ต้องตั้งก่อนเริ่ม session)
+      renderer.xr.setFramebufferScaleFactor(isStandalone() ? 0.85 : 1);
 
       s = await navigator.xr.requestSession('immersive-vr', {
         optionalFeatures: ['local-floor', 'bounded-floor']
@@ -619,6 +684,10 @@ window.AecVR = (function () {
       setupControllers();                      // ก่อน setSession ไม่งั้นอาจพลาดตอนแว่นแจ้งว่ามีคอนโทรลเลอร์
       await renderer.xr.setSession(s);
       session = s;
+      // ขอบภาพที่ตามองไม่ชัดอยู่แล้ววาดหยาบลงได้ (เบราว์เซอร์ที่ไม่รองรับจะข้ามไปเอง)
+      try { const layer = s.renderState.baseLayer; if (layer && 'fixedFoveation' in layer) layer.fixedFoveation = 1; } catch (e) { /* ไม่รองรับ */ }
+      // ช่องกรอกชื่อยังรับแป้นพิมพ์อยู่ ทำให้ปุ่มเดินไม่ทำงาน
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
 
       // กดจากหน้าเริ่ม: ตั้งชื่อเล่น ปิดหน้าเริ่ม ไม่ต้องขอเต็มจอ
       startedFromLobby = fromLobby;
@@ -634,8 +703,12 @@ window.AecVR = (function () {
 
       // เริ่มยืนตรงจุดที่ตัวละครอยู่ตอนนั้น
       if (typeof avatarModel !== 'undefined' && avatarModel) {
-        dolly.position.set(avatarModel.position.x, avatarModel.position.y, avatarModel.position.z);
+        dolly.position.set(avatarModel.position.x, avatarModel.position.y - footDrop(), avatarModel.position.z);
       }
+      dolly.updateMatrixWorld(true);
+      floorY = null; searchedStart = false; frames = 0;
+      if (typeof groundPlane !== 'undefined') groundPlane.visible = false;   // แผ่นใสไว้รับเมาส์ ในแว่นกินแรงการ์ดจอเปล่าๆ
+      showHelp();
       camera.position.set(0, 0, 0);            // ตำแหน่งหัวมาจากแว่น ไม่ใช่จากโค้ดเรา
       camera.rotation.set(0, 0, 0);
 
@@ -665,6 +738,9 @@ window.AecVR = (function () {
     renderer.xr.enabled = false;
     if (marker) marker.visible = false;
     hideWristPanel();
+    if (window.AecVrScene) window.AecVrScene.leave();
+    if (typeof groundPlane !== 'undefined') groundPlane.visible = true;
+    if (typeof groundSnapped !== 'undefined') groundSnapped = false;   // จอปกติต้องหาระดับพื้นของที่ใหม่เอง
     controllers.forEach(c => { const l = c.getObjectByName('aim'); if (l) l.visible = false; });
     // คืนกล้องให้โค้ดเดิมคุมต่อ — โค้ดเดิมสั่ง camera.position เป็นพิกัดโลก
     // ถ้าปล่อยแท่นยืนค้างไว้ที่อื่น กล้องจะเพี้ยนไปทั้งระบบ
@@ -703,10 +779,12 @@ window.AecVR = (function () {
     ready = true;
     ensureDolly();
     mountButton();
+    // เจอแว่นแล้ว: เตรียมฉากเบาไว้ก่อน กดเริ่มแล้วจะได้เข้าทันที
+    setInterval(() => { if (vrSupported && !session && !entering && window.AecVrScene) window.AecVrScene.prepare(!isStandalone()); }, 1500);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
-  return { init, takesStart, enter, toggle, update, showPartInfo, hideWristPanel, isActive: () => !!session };
+  return { init, isStandalone, takesStart, enter, toggle, update, showPartInfo, hideWristPanel, isActive: () => !!session };
 })();

@@ -75,25 +75,13 @@ html.aec-light .lobby-action{background:#fff;border-color:rgba(31,99,190,0.45);c
 html.aec-light #load-chip .lc-btn{background:#1F63BE;}
 
 /* คู่มือ (guide.js) */
-html.aec-light .agd-modal{background:#fff;border-color:var(--border);}
-html.aec-light :is(.agd-nav,.agd-foot,.agd-b.ghost,.agd-b.input,.agd-b.listitem,.agd-b.check){background:#F7F5F5;border-color:var(--border);}
-html.aec-light :is(.agd-head,.agd-row){border-color:var(--border);}
-html.aec-light :is(.agd-head h3,.agd-content h4,.agd-x:hover,.agd-nav button:hover,.agd-b,.agd-b.listitem,.agd-b.check){color:#1B1F24;}
-html.aec-light :is(.agd-nav button,.agd-intro,.agd-desc,.agd-foot label,.agd-tip){color:#4B5460;}
-html.aec-light :is(.agd-nav button:hover,.agd-x:hover,.agd-b,.agd-seg,.agd-slider){background:#EFEBEB;border-color:var(--border);}
-html.aec-light .agd-nav button.on{background:rgba(31,99,190,0.10);color:#174E99;border-left-color:#1F63BE;}
 html.aec-light .agd-fab{background:#fff;border-color:var(--border);color:#4B5460;}
 html.aec-light .agd-fab:hover{color:#1B1F24;border-color:#BDB7B7;}
-html.aec-light #aec-guide-overlay{background:rgba(27,31,36,0.45);}
-html.aec-light .agd-tip{background:rgba(31,99,190,0.08);border-left-color:#1F63BE;}
-html.aec-light .agd-video{background:#F7F5F5;border-color:#CFCACA;}
-html.aec-light :is(.agd-foot button,.agd-b.primary,.agd-seg span:first-child){background:#1F63BE;color:#fff;border-color:#1F63BE;}
-html.aec-light .agd-slider::after{background:#1F63BE;}
 html.aec-light .agd-fab::after{background:#fff;border-color:var(--border);color:#4B5460;}
 
 /* ---------- โหมดมืด (aec-dark) ใช้สีมืดเดิม เปลี่ยนแค่จุดเน้นให้เป็นสีโลโก้ ---------- */
 html.aec-dark{--blue:#2F74D0;--cyan:#7DB2FB;--cyan-soft:rgba(47,116,208,0.18);color-scheme:dark;}
-html.aec-dark :is(.lobby-start,.btn-save,.agd-foot button,.agd-b.primary){background:#2F74D0;color:#fff;}
+html.aec-dark :is(.lobby-start,.btn-save){background:#2F74D0;color:#fff;}
 html.aec-dark .lobby-title span{background:none;color:#F0473D;}
 html.aec-dark .lobby-input:focus{border-color:#2F74D0;box-shadow:0 0 0 3px rgba(47,116,208,0.25);}
 html.aec-dark :is(.lobby-progress,#load-chip .lc-bar) i{background:#2F74D0;}

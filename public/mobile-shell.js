@@ -10,16 +10,16 @@
   // หน้าที่ฝังออกแบบไว้สำหรับจอกว้าง — จอเล็กให้เรียงคอลัมน์เดียว ตารางเลื่อนในกรอบตัวเอง
   const pageCss = '@media (max-width:760px){'
     + 'html,body{overflow-x:hidden}'
-    + '.page-content{padding:14px 14px 24px !important}'
+    + '.page-content{padding:12px 12px 20px !important}'
     + '.g2,.g3,.g8-4,.g7-5,.g12-3,.g12-8-4,.g12-4-8{grid-template-columns:minmax(0,1fr) !important}'
     + '.g4{grid-template-columns:repeat(2,minmax(0,1fr)) !important}'
     + '.grid>*,.card{min-width:0}'
     + '.card{overflow-wrap:anywhere}'
     + '.card:has(>table){overflow-x:auto}.card>table{min-width:640px}'
     + '.tabs{display:flex !important;flex-wrap:nowrap !important;overflow-x:auto;scrollbar-width:none;max-width:100%}.tabs::-webkit-scrollbar{display:none}'
-    + '.tabs .tab{flex:0 0 auto;white-space:nowrap;min-height:40px;display:flex;align-items:center}'
-    + '.search-box{width:100% !important;min-height:44px}'
-    + '.btn,.btn-sm{min-height:42px}'
+    + '.tabs .tab{flex:0 0 auto;white-space:nowrap;min-height:36px;display:flex;align-items:center}'
+    + '.search-box{width:100% !important;min-height:40px}'
+    + '.btn,.btn-sm{min-height:38px}'
     + 'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea{font-size:16px !important}'
     + '.step-flow{display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px}.step-flow .arrow{display:none}.step-flow .step{min-width:0}'
     // ภาพหัวหน้าแรก: ข้อความเดิมลอยทับภาพ จอแคบแล้วล้น -> ให้ภาพอยู่บน ข้อความอยู่ล่าง
@@ -27,7 +27,7 @@
     + '.scene-box>svg+div{position:static !important;max-width:none !important;margin-top:14px}'
     + '.scene-box>svg+div>div:last-child{flex-wrap:wrap}'
     // Digital Twin: ฉากเกือบเต็มจอ เหลือขอบล่างให้นิ้วเลื่อนลงไปอ่านต่อได้
-    + '#twinFrame,iframe[src*="mode=viewer"]{height:calc(100vh - 76px) !important;min-height:260px !important}'
+    + '#twinFrame,iframe[src*="mode=viewer"]{height:calc(100vh - 68px) !important;min-height:260px !important}'
     + '}'
     + '@media (max-height:500px) and (pointer:coarse){.page-content{padding:10px 12px 20px !important}#twinFrame,iframe[src*="mode=viewer"]{height:calc(100vh - 40px) !important;min-height:220px !important}}';
 
