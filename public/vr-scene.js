@@ -126,7 +126,11 @@ window.AecVrScene = (function () {
     for (let i = 0; i < nx * nz; i++) start[i + 1] += start[i];
     const fill = start.slice(), items = new Uint32Array(start[nx * nz]);
     for (let i = 0; i < sum; i++) { const [a, b, c, d] = span(i); for (let z = c; z <= d; z++) for (let x = a; x <= b; x++) items[fill[z * nx + x]++] = i; }
-    data = { T, owner, start, items, x0, z0, cs, nx, nz, tris: sum, meshes: parts.map(p => p.mesh) };
+    data = { T, owner, start, items, x0, z0, cs, nx, nz, tris: sum, meshes: parts.map(p => p.mesh), boxes: parts.map(p => {
+      const b = new THREE.Box3();
+      for (let i = 0; i < p.pos.length; i += 3) b.expandByPoint(v.set(p.pos[i], p.pos[i + 1], p.pos[i + 2]));
+      return b;
+    }) };
 
     group = new THREE.Group();
     group.name = 'vr-lite-scene';
@@ -251,6 +255,39 @@ window.AecVrScene = (function () {
     return { distance: best, point: origin.clone().addScaledVector(dir, best), up: hitUp, mesh: data.meshes[data.owner[hit]] || null };
   }
 
+  // ---------- จุดเริ่ม ----------
+  // จุดเกิดของโลกอยู่ห่างโรงงานหลายร้อยเมตร บนจอยังเห็นภาพรวม แต่ในแว่นคือทุ่งโล่งที่เดินแล้วภาพไม่เปลี่ยน
+  // คืน { point, target } ที่ยืนเห็นอุปกรณ์ชิ้นใหญ่ตรงหน้า · null = อยู่ใกล้อุปกรณ์อยู่แล้ว หรือหาไม่ได้
+  const _down = new THREE.Vector3(0, -1, 0);
+  function viewpoint(from) {
+    if (!data || !group) return null;
+    const big = [];
+    for (const local of data.boxes) {
+      if (local.isEmpty()) continue;
+      const b = local.clone().applyMatrix4(group.matrix), size = b.getSize(new THREE.Vector3()), wide = Math.max(size.x, size.z);
+      if (size.y < 4 || wide > 70) continue;           // พื้น ถนน หรือท่อที่รวมเป็นชิ้นเดียวทั้งโรงงาน
+      const at = b.getCenter(new THREE.Vector3());
+      if (Math.hypot(at.x - from.x, at.z - from.z) - wide / 2 < 40) return null;
+      big.push({ at, wide, top: b.max.y, bulk: size.y * wide });
+    }
+    // ชิ้นใหญ่ที่มีเพื่อนบ้านใหญ่ๆ เยอะ = กลางโรงงาน
+    big.forEach(a => { a.score = big.reduce((n, b) => n + (Math.hypot(a.at.x - b.at.x, a.at.z - b.at.z) < 80 ? Math.min(b.bulk, 1200) : 0), 0) + Math.min(a.bulk, 1200) * 4; });
+    big.sort((a, b) => b.score - a.score);
+    const o = new THREE.Vector3(), d = new THREE.Vector3();
+    const floor = (x, z, top) => { const h = ray(o.set(x, top, z), _down, 80); return h && h.up > 0.8 ? h.point : null; };
+    for (const a of big.slice(0, 12)) for (const gap of [12, 18, 8]) for (let k = 0; k < 24; k++) {
+      const w = k * Math.PI / 12, x = a.at.x + Math.cos(w) * (a.wide / 2 + gap), z = a.at.z + Math.sin(w) * (a.wide / 2 + gap);
+      const p = floor(x, z, a.top + 5);
+      if (!p || p.y > a.at.y) continue;                 // บนหลังคาไม่เอา
+      if (![[2, 0], [-2, 0], [0, 2], [0, -2]].every(([i, j]) => { const q = floor(x + i, z + j, a.top + 5); return q && Math.abs(q.y - p.y) < 0.4; })) continue;
+      // มองตรงไปต้องไม่มีอะไรบังใกล้ๆ และเห็นของจริงในระยะไม่ไกล
+      d.set(a.at.x - x, 0, a.at.z - z).normalize();
+      const see = ray(o.set(x, p.y + 1.6, z), d, 60);
+      if (see && see.distance > 5 && see.distance < 45) return { point: p, target: a.at };
+    }
+    return null;
+  }
+
   // ชิ้นที่เลือกอยู่: ระบายทับด้วยสีฟ้า (ชิ้นที่ละเอียดมากไม่ระบาย เพราะจะดึงโมเดลเต็มกลับมาวาด)
   function highlight(mesh) {
     if (glow) { if (glow.parent) glow.parent.remove(glow); glow.material.dispose(); glow = null; }
@@ -265,5 +302,5 @@ window.AecVrScene = (function () {
     scene.add(glow);
   }
 
-  return { sourceFor, prepare, tick, leave, ray, highlight, stats: () => data && { tris: data.tris, draws: group.children.length } };
+  return { sourceFor, prepare, tick, leave, ray, viewpoint, highlight, stats: () => data && { tris: data.tris, draws: group.children.length } };
 })();
