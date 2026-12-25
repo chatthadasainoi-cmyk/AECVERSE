@@ -63,6 +63,21 @@ window.AecVR = (function () {
         font-family:inherit;font-size:12.5px;font-weight:600;color:#7DB2FB;text-decoration:underline;text-underline-offset:3px;}
       #lobby-flat.on{display:block;}
       html.aec-light #lobby-flat{color:#174E99;}
+      html.aec-headset.aec-playing #vr-enter{display:inline-flex;top:14px;right:auto;left:50%;transform:translateX(-50%);min-height:44px;padding:0 20px;font-size:14px;}
+      #vr-gate{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(6,9,14,.6);}
+      #vr-gate[hidden]{display:none;}
+      #vr-gate .vg-card{width:min(420px,100%);padding:26px 24px 20px;border-radius:12px;background:#141A23;border:1px solid #2A3442;color:#EEF2F7;font-family:inherit;}
+      #vr-gate h2{margin:0 0 10px;font-size:20px;line-height:1.4;}
+      #vr-gate p{margin:0 0 10px;font-size:15px;line-height:1.7;color:#C3CCD8;}
+      #vr-gate small{display:block;margin:0 0 14px;font-size:12px;line-height:1.5;color:#8E9AAA;overflow-wrap:anywhere;}
+      #vr-gate button{display:block;width:100%;min-height:48px;margin-top:10px;border-radius:9px;border:1px solid #3A4656;background:none;color:inherit;font:600 15px/1.3 inherit;font-family:inherit;cursor:pointer;}
+      #vr-gate button.go{background:#2F74D0;border-color:#2F74D0;color:#fff;}
+      #vr-gate [hidden]{display:none;}
+      html.aec-light #vr-gate .vg-card{background:#fff;border-color:#D9DEE5;color:#1B1F24;}
+      html.aec-light #vr-gate p{color:#4A5563;}
+      html.aec-light #vr-gate small{color:#6B7280;}
+      html.aec-light #vr-gate button{border-color:#C9D0D9;}
+      html.aec-light #vr-gate button.go{background:#1F63BE;border-color:#1F63BE;}
       #vr-report{margin-top:6px;font-size:11.5px;line-height:1.6;opacity:.85;overflow-wrap:anywhere;}
     `;
     document.head.appendChild(s);
@@ -136,7 +151,7 @@ window.AecVR = (function () {
       vrSupported = !!yes;
       // ไม่รองรับ = ไม่ต้องมีปุ่ม
       if (btn) btn.classList.toggle('on', vrSupported && typeof VIEWER_MODE !== 'undefined' && VIEWER_MODE);
-      document.getElementById('lobby-flat')?.classList.toggle('on', vrSupported);
+      document.getElementById('lobby-flat')?.classList.toggle('on', vrSupported || isStandalone());
       return vrSupported;
     };
     if (!navigator.xr || !navigator.xr.isSessionSupported || !isHeadsetDevice()) return Promise.resolve(show(false));
@@ -803,6 +818,84 @@ window.AecVR = (function () {
 
   // ---------- เข้า/ออกโหมด VR ----------
   let entering = false;
+  let ticket = 0;                 // เปลี่ยนเลข = ผู้ใช้เลิกรอแล้ว ถ้าแว่นอนุญาตทีหลังให้ปิดทิ้ง
+
+  // ---------- หน้าขออนุญาต ----------
+  // เดิมแว่นไม่ให้เข้า VR ก็เปิดแบบหน้าเว็บให้เงียบๆ คนใส่แว่นจึงนึกว่าอยู่ใน VR แล้วเดินไม่ได้
+  // ตอนนี้บอกทุกครั้งว่ากำลังรออะไร เข้าไม่ได้เพราะอะไร และให้เลือกเอง
+  let gateTimer = 0;
+  function gate(title, text, tech, buttons) {
+    let el = document.getElementById('vr-gate');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'vr-gate';
+      el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-modal', 'true');
+      el.setAttribute('aria-labelledby', 'vr-gate-t');
+      document.body.appendChild(el);
+    }
+    clearTimeout(gateTimer);
+    el.hidden = false;
+    el.innerHTML = '<div class="vg-card"><h2 id="vr-gate-t"></h2><p></p><small></small></div>';
+    const card = el.firstChild;
+    card.children[0].textContent = title;
+    card.children[1].textContent = text;
+    card.children[2].textContent = tech || '';
+    card.children[2].hidden = !tech;
+    buttons.forEach(([label, act, main]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      if (main) b.className = 'go';
+      b.addEventListener('click', act);
+      card.appendChild(b);
+    });
+    return card;
+  }
+  function closeGate() {
+    clearTimeout(gateTimer);
+    const el = document.getElementById('vr-gate');
+    if (el) el.hidden = true;
+  }
+  function goFlat() {
+    ticket++;
+    entering = false;
+    closeGate();
+    if (!session) renderer.xr.enabled = false;
+    const b = document.getElementById('lobby-start');
+    if (lobbyActive) { if (b) b.disabled = false; startWorld({ flat: true }); }
+    const v = document.getElementById('vr-enter');
+    if (v) v.classList.remove('busy');
+  }
+  function gateAsking() {
+    const FLAT = ['เดินบนจอธรรมดาแทน', goFlat];
+    const text = 'ถ้าแว่นขึ้นหน้าต่างถาม ให้กด "อนุญาต" (Allow) แล้วโลก 3D จะล้อมรอบตัวคุณ';
+    gate('กำลังขอเข้าโหมด VR', text, '', []);
+    gateTimer = setTimeout(() => { if (entering) gate('กำลังขอเข้าโหมด VR', text, 'รอนานแล้วยังไม่มีอะไรขึ้น กดปุ่มข้างล่างเพื่อเดินชมไปก่อนได้', [FLAT]); }, 8000);
+  }
+  function gateFailed(err) {
+    const name = (err && err.name) || '';
+    const text = !navigator.xr ? 'เบราว์เซอร์นี้ไม่มีโหมด VR ในแว่น Quest ให้เปิดเว็บด้วย Meta Quest Browser'
+      : name === 'InvalidStateError' ? 'มีหน้า VR อื่นเปิดค้างอยู่ ปิดแท็บอื่นในแว่นก่อน แล้วลองอีกครั้ง'
+      : 'แว่นยังไม่อนุญาตให้เว็บนี้ใช้ VR ถ้าเคยกดไม่อนุญาตไว้ ให้กดไอคอนข้างช่องที่อยู่เว็บ เปิดสิทธิ์ VR (Virtual reality) แล้วลองอีกครั้ง';
+    const buttons = [['ลองเข้า VR อีกครั้ง', () => { closeGate(); enter(); }, true]];
+    // บางเครื่องไม่ยอมให้หน้าที่ซ้อนอยู่ข้างในเข้า VR เปิดโลกเป็นหน้าเต็มแทน
+    if (window.self !== window.top) buttons.push(['เปิดโลกเต็มหน้าแล้วลองใหม่', () => { window.top.location.href = 'index.html' + location.search; }]);
+    buttons.push(['เดินบนจอธรรมดาแทน', goFlat]);
+    gate('ยังเข้าโหมด VR ไม่ได้', text, 'สาเหตุจากแว่น: ' + (name ? name + ' · ' : '') + ((err && err.message) || 'ไม่ทราบ'), buttons);
+  }
+
+  // ขอแบบเต็มก่อน ถ้าแว่นไม่รับ (เช่นไม่ให้ใช้มือเปล่า) ขอแบบน้อยที่สุดอีกครั้ง
+  async function askSession() {
+    if (!navigator.xr || !navigator.xr.requestSession) throw new Error('ไม่มี WebXR');
+    try {
+      return await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] });
+    } catch (first) {
+      if (first && first.name === 'InvalidStateError') throw first;
+      try { return await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] }); }
+      catch (e) { throw first; }
+    }
+  }
   let startedFromLobby = false;   // ถอดแว่น/ออกจาก VR แล้วกลับไปหน้าเริ่ม กดเริ่มสำรวจอีกครั้งก็เข้า VR ใหม่ได้
   async function enter() {
     if (entering || session) return;
@@ -810,7 +903,9 @@ window.AecVR = (function () {
     const fromLobby = typeof lobbyActive !== 'undefined' && lobbyActive;
     const lobbyBtn = fromLobby ? document.getElementById('lobby-start') : null;
     if (lobbyBtn) lobbyBtn.disabled = true;
-    let s = null, failed = false;
+    let s = null, failed = null;
+    const mine = ++ticket;
+    gateAsking();
     const btn = document.getElementById('vr-enter');
     if (btn) btn.classList.add('busy');
     try {
@@ -821,9 +916,8 @@ window.AecVR = (function () {
       // แว่นไร้สาย: ลดความละเอียดลงเล็กน้อย แลกกับภาพที่ลื่น (ต้องตั้งก่อนเริ่ม session)
       renderer.xr.setFramebufferScaleFactor(isStandalone() ? 0.85 : 1);
 
-      s = await navigator.xr.requestSession('immersive-vr', {
-        optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']   // ไม่ขอมือ แว่นบางรุ่นจะไม่ส่งมือเปล่ามาให้เลย
-      });
+      s = await askSession();
+      if (mine !== ticket) { const late = s; s = null; late.end().catch(() => {}); return; }
       s.addEventListener('end', onEnded);
       // ลำดับสำคัญ: ต้องตั้งลูปก่อน setSession — three หยุดลูปของหน้าจอให้เองตอนเริ่ม session
       // ถ้าตั้งทีหลังจะมีสองลูปวิ่งพร้อมกัน (จอ + แว่น) ภาพในแว่นกระตุก
@@ -862,6 +956,7 @@ window.AecVR = (function () {
       camera.position.set(0, 0, 0);            // ตำแหน่งหัวมาจากแว่น ไม่ใช่จากโค้ดเรา
       camera.rotation.set(0, 0, 0);
 
+      closeGate();
       document.getElementById('vr-hint')?.classList.add('on');
       if (btn) { btn.classList.remove('busy'); btn.querySelector('span').textContent = 'ออกจากโหมด VR'; }
       say('เข้าโหมด VR แล้ว — ดันจอยเพื่อเดิน · จอยขวาโยกข้างหันตัว · ไกชี้พื้นวาร์ป ชี้อุปกรณ์ดูข้อมูล');
@@ -871,12 +966,11 @@ window.AecVR = (function () {
       console.warn('[VR] เข้าโหมด VR ไม่สำเร็จ:', err);
       say('เข้าโหมด VR ไม่สำเร็จ: ' + (err && err.message ? err.message : 'ไม่ทราบสาเหตุ'), '#ef4444');
       if (!s) renderer.xr.enabled = false;
-      failed = true;
+      failed = err || new Error('ไม่ทราบสาเหตุ');
     } finally {
-      entering = false;
-      if (lobbyBtn) lobbyBtn.disabled = false;
+      if (mine === ticket) { entering = false; if (lobbyBtn) lobbyBtn.disabled = false; }
     }
-    if (failed && fromLobby && lobbyActive) startWorld({ flat: true });   // แว่นไม่พร้อม -> เข้าแบบจอธรรมดาให้เลย
+    if (failed && mine === ticket) gateFailed(failed);
   }
 
   function onEnded() {
@@ -911,11 +1005,12 @@ window.AecVR = (function () {
   }
 
   // startWorld() ถามก่อนเริ่ม: ปุ่ม "เริ่มสำรวจ" ควรเข้า VR ไหม
-  const takesStart = () => ready && !session && !entering && vrSupported === true;
+  const takesStart = () => ready && !session && !entering && (vrSupported === true || isStandalone());   // ในแว่นลองขอเสมอ จะได้รู้สาเหตุถ้าเข้าไม่ได้
 
   async function toggle() {
     if (session) { session.end().catch(() => {}); return; }
     if (typeof lobbyActive !== 'undefined' && lobbyActive && document.getElementById('lobby-start')?.disabled) return;
+    if (isStandalone()) { enter(); return; }
     // เช็คสดทุกครั้งที่กด สิทธิ์อาจเพิ่งถูกให้หลังโหลดหน้าไปแล้ว
     const okNow = await refreshSupport();
     if (okNow) { enter(); return; }

@@ -4,6 +4,7 @@
    ใส่ class ที่ <html> ให้ mobile-world.css ใช้
      aec-phone   จอเล็ก (ดูจากหน้าต่างบนสุด ไม่ใช่ความกว้างของกรอบ ลากแบ่งจอบนคอมจึงไม่นับ)
      aec-touch   ใช้นิ้วเป็นหลัก -> มีจอยสติ๊กและปุ่มกระโดด
+     aec-headset เปิดด้วยเบราว์เซอร์ในแว่น VR (นับเป็น aec-touch ด้วย เพราะไม่มีคีย์บอร์ดให้เดิน)
      aec-playing กด "เริ่มสำรวจ" แล้ว (app.js: setTourChrome เป็นคนใส่)
 
    แผงซ้าย/ขวาเปิดเป็นแผ่นเลื่อนจากปุ่มเมนูเดียว ฉาก 3D จึงได้เต็มจอเสมอ
@@ -18,10 +19,12 @@
   };
   const phone = mq('(max-width: 900px), (max-height: 500px) and (pointer: coarse)');
   const touch = mq('(pointer: coarse)');
+  const headset = /OculusBrowser|Quest|Pico|Wolvic|Firefox Reality|VIVE|VR Browser|Mobile VR/i.test(navigator.userAgent);
   const isPhone = () => root.classList.contains('aec-phone');
   function apply() {
     root.classList.toggle('aec-phone', !!phone.matches);
-    root.classList.toggle('aec-touch', !!touch.matches);
+    root.classList.toggle('aec-touch', headset || !!touch.matches);
+    root.classList.toggle('aec-headset', headset);
   }
   apply();
   [phone, touch].forEach(m => { if (m.addEventListener) m.addEventListener('change', () => { apply(); window.dispatchEvent(new Event('resize')); }); });

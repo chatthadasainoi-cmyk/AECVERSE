@@ -930,8 +930,9 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 window.addEventListener('resize', () => setTimeout(initMobileJoystick, 200));
 
-$('btn-mobile-jump')?.addEventListener('touchstart', (e) => { e.preventDefault(); triggerAvatarJump(); });
-$('btn-mobile-interact')?.addEventListener('touchstart', (e) => {
+// pointerdown ไม่ใช่ touchstart: ลำแสงของแว่นบางรุ่นนับเป็นเมาส์ ไม่ใช่นิ้ว
+$('btn-mobile-jump')?.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerAvatarJump(); });
+$('btn-mobile-interact')?.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     interactNearestMesh();
 });
@@ -1751,6 +1752,9 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointerNDC, camera);
     const hits = raycaster.intersectObject(factoryModel, true);
+    // ในแว่น (แบบหน้าเว็บ) ไม่มีคีย์บอร์ด: กดที่พื้น = เดินไปตรงนั้น
+    const walkTo = window.AecHeadset && AecHeadset.floorPoint(raycaster.ray, hits[0]);
+    if (walkTo) { walkToPoint(walkTo.x, walkTo.z); return; }
     if (hits.length > 0) selectPart(hits[0].object, '👆 ชี้เลือกอุปกรณ์');
     else deselectPart(); // ชี้พื้นที่ว่าง -> ปิดป้าย
 });
